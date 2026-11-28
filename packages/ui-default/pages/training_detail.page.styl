@@ -42,7 +42,68 @@
     overflow-y: auto
     overflow-x: hidden
 
+  .training-participants__header
+    padding: rem(12px) rem(12px) rem(4px)
+
+    h2
+      font-size: rem(16px)
+      font-weight: bold
+
+    p
+      margin-top: rem(3px)
+      font-size: rem(11px)
+      color: $text-2-color
+
   .enroll_user_menu
-    max-height: 85vh
+    max-height: min(62vh, 38rem)
     overflow-y: auto
     overflow-x: hidden
+
+    .menu__link
+      display: flex
+      align-items: center
+      justify-content: space-between
+      gap: rem(6px)
+      padding: rem(7px) rem(8px)
+      line-height: 1.4
+
+  .training-participant__identity, .training-participant__stats
+    display: flex
+    align-items: center
+    gap: rem(5px)
+
+  .training-participant__identity
+    min-width: 0
+
+    .user-profile-avatar
+      flex-shrink: 0
+
+  .training-participant__position
+    min-width: rem(15px)
+    flex-shrink: 0
+    font-size: rem(11px)
+    font-variant-numeric: tabular-nums
+    text-align: right
+
+  .training-participant__name
+    min-width: 0
+    overflow: hidden
+    text-overflow: ellipsis
+    white-space: nowrap
+
+  .training-participant__stats
+    flex-shrink: 0
+    white-space: nowrap
+    font-size: rem(11px)
+    font-variant-numeric: tabular-nums
+
+  .training-participant__gain
+    color: #228143
+    font-weight: bold
+
+  .enroll_user_menu .active .training-participant__gain
+    color: inherit
+
+  +mobile()
+    .enroll_user_menu
+      max-height: 15rem

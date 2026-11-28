@@ -1187,3 +1187,6 @@ reg_stuwarn: 请使用真实学生信息填写！
 manage_student_import: 学生批量导入
 manage_teacher_register: 教师注册
 manage_user_changepassword: 修改用户密码
+Training Participants: 参与训练
+training.progress_order: 按完成题数排序 · 今日按北京时间
+Today: 今日
