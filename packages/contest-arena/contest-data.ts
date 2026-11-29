@@ -4,6 +4,7 @@ import { ranked, score } from './scoring';
 
 const classId = (name: string) => `class-${createHash('sha256').update(name).digest('hex').slice(0, 16)}`;
 export const resolverTeamId = (uid: number) => `team-${uid < 0 ? `g${-uid}` : uid}`;
+export const UNRANKED_GROUP = 'hgnu-unranked';
 
 /** Shared, explicitly public ICPC team/problem metadata for live feeds and Resolver archives. */
 export function contestEntities(tdoc: any, statuses: any[], users: Record<number, any>, pdict: Record<number, any>) {
@@ -12,8 +13,8 @@ export function contestEntities(tdoc: any, statuses: any[], users: Record<number
     const teams: any[] = [];
     const organizations: any[] = [];
     const groups: any[] = [
-        { id: 'participants', name: '正式参赛者' },
-        { id: 'observers', name: '打星参赛者' },
+        { id: 'participants', name: '正式参赛者', type: 'participation' },
+        { id: UNRANKED_GROUP, name: '打星参赛者', type: 'participation' },
     ];
     const knownClasses = new Set<string>();
     const knownTeams = new Set<number>();
@@ -47,8 +48,8 @@ export function contestEntities(tdoc: any, statuses: any[], users: Record<number
             name: displayName,
             display_name: displayName,
             organization_id: organization,
-            group_ids: [row.unrank ? 'observers' : 'participants', group],
-            hidden: !!row.unrank,
+            group_ids: [row.unrank ? UNRANKED_GROUP : 'participants', group],
+            hidden: false,
             photo: image(`teams/${team}/photo.png`),
         });
     }

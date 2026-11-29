@@ -20,7 +20,6 @@
   <symbol id="i-upload" viewBox="0 0 24 24"><path d="M8 18H5a4 4 0 0 1-1-8 7 7 0 0 1 13-2 5 5 0 0 1 2 10h-3M12 21V10m-4 4 4-4 4 4"/></symbol>
   <symbol id="i-user" viewBox="0 0 24 24"><circle cx="12" cy="7" r="4"/><path d="M4 22v-4a8 8 0 0 1 16 0v4"/></symbol>
   <symbol id="i-clock" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 6v6l4 2"/></symbol>
-  <symbol id="i-language" viewBox="0 0 24 24"><path d="M2 5h12M8 2v3m-4 4c1 4 5 7 9 9M12 5c0 6-4 11-10 14m12 3 4-12 4 12m-7-4h6"/></symbol>
   <symbol id="i-arrow" viewBox="0 0 24 24"><path d="M4 12h16m-6-6 6 6-6 6"/></symbol>
   <symbol id="i-check" viewBox="0 0 24 24"><path d="m4 12 5 5L20 6"/></symbol>
   <symbol id="i-bell" viewBox="0 0 24 24"><path d="M5 9a7 7 0 0 1 14 0v7l2 3H3l2-3Zm5 13h4"/></symbol>
@@ -43,7 +42,6 @@
       {% else %}
       <a class="nav-link {{ 'active' if arena.view in ['home','submission','clarifications','clarification'] }}" href="{{ arena.links.home }}"><svg><use href="#i-home"/></svg> Home</a>
       <a class="nav-link {{ 'active' if arena.view in ['problems','problem'] }} {{ 'disabled' if arena.before and not arena.jury }}" href="{{ arena.links.problems }}"><svg><use href="#i-book"/></svg> Problemset</a>
-      <a class="nav-link {{ 'active' if arena.view == 'languages' }}" href="{{ arena.links.languages }}"><svg><use href="#i-language"/></svg> Languages</a>
       <a class="nav-link {{ 'active' if arena.view == 'scoreboard' }} {{ 'disabled' if arena.before and not arena.jury }}" href="{{ arena.links.scoreboard }}"><svg><use href="#i-list"/></svg> Scoreboard</a>
       {% if arena.jury %}<a class="nav-link {{ 'active' if arena.view == 'submissions' }}" href="{{ arena.links.submissions }}"><svg><use href="#i-upload"/></svg> Submissions</a><a class="nav-link {{ 'active' if arena.view == 'jury' }}" href="{{ arena.links.jury }}"><svg><use href="#i-arrow"/></svg> Jury</a>{% endif %}
       {% endif %}
@@ -119,8 +117,6 @@
     <div class="clarification-page"><div data-arena-live="clarifications">{% include "arena/clarifications.html" %}</div></div>
   {% elif arena.view == 'clarification' %}
     <h1 class="contest-page-title">Clarification{{ '' if arena.clarification.broadcast else ' Request' }}</h1><div class="contest-container clarification-page" data-arena-live="clarification-details">{% include "arena/clarification-details.html" %}</div>
-  {% elif arena.view == 'languages' %}
-    <h1 class="contest-page-title">Allowed Languages</h1><div class="contest-container"><div class="language-grid">{% for lang in arena.languages %}<section class="contest-card"><div class="contest-card-body"><h2 class="language-title"><code>{{ lang.name }}</code> <small>with extension: <code>.{{ lang.extension }}</code></small></h2></div></section>{% endfor %}</div></div>
   {% elif arena.view == 'submissions' %}
     {% include "arena/submissions.html" %}
   {% elif arena.view == 'jury' %}

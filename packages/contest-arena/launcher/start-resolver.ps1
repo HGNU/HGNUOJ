@@ -1,6 +1,8 @@
 param(
     [string]$ResolverDir,
     [string]$JavaHome,
+    [ValidateRange(0.25, 20)]
+    [double]$Speed = 4,
     [switch]$Check
 )
 
@@ -127,10 +129,15 @@ try {
     Write-Host "Java $($selected.Version): $($selected.Path)"
     Write-Host "Resolver: $ResolverDir"
     $classpath = Join-Path $ResolverDir 'lib/*'
+    $adapter = Join-Path $PSScriptRoot 'hgnu-onsite.jar'
+    if (-not (Test-Path -LiteralPath $adapter -PathType Leaf)) { throw '启动包缺少 hgnu-onsite.jar，请重新完整解压。' }
     Push-Location -LiteralPath $PSScriptRoot
     try {
-        if ($Check) { & $selected.Path -cp $classpath org.icpc.tools.resolver.Resolver --version }
-        else { & $selected.Path -Xmx1024m -cp $classpath org.icpc.tools.resolver.Resolver $PSScriptRoot }
+        if ($Check) { & $selected.Path "-javaagent:$adapter" -cp $classpath org.icpc.tools.resolver.Resolver --version }
+        else {
+            $speedArgument = $Speed.ToString('0.###', [Globalization.CultureInfo]::InvariantCulture)
+            & $selected.Path -Xmx1024m "-javaagent:$adapter" -cp $classpath org.icpc.tools.resolver.Resolver $PSScriptRoot --speed $speedArgument
+        }
         $resolverExit = $LASTEXITCODE
     } finally { Pop-Location }
     exit $resolverExit
