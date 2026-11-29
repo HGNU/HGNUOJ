@@ -11,7 +11,6 @@ import { PRIV, STATUS } from '../model/builtin';
 import domain from '../model/domain';
 import record from '../model/record';
 import * as setting from '../model/setting';
-import StudentModel, { validateStudentInfo } from '../model/stuinfo';
 import system from '../model/system';
 import user from '../model/user';
 import {
@@ -310,65 +309,6 @@ class SystemUserImportHandler extends SystemHandler {
     }
 }
 
-class SystemStudentImportHandler extends SystemHandler {
-    async get() {
-        this.response.body.users = [];
-        this.response.template = 'manage_student_import.html';
-    }
-
-    @param('students', Types.Content)
-    @param('draft', Types.Boolean)
-    async post(domainId: string, students: string, draft: boolean) {
-        const udocs = [];
-        const messages: string[] = [];
-        let created = 0;
-        let errors = 0;
-        const seenMail = new Set<string>();
-        const seenName = new Set<string>();
-        const seenId = new Set<string>();
-        for (const [i, line] of students.split('\n').entries()) {
-            if (!line.trim()) continue;
-            const [email, username, password, realname, classname, stuid] = line.split(line.includes('\t') ? '\t' : ',').map((v) => v.trim());
-            try {
-                if (!email || !Types.Email[1](email)) throw new ValidationError('email');
-                if (!username || !Types.Username[1](username)) throw new ValidationError('username');
-                if (!password || !Types.Password[1](password)) throw new ValidationError('password');
-                if (!realname || !classname || !stuid) throw new ValidationError('student');
-                validateStudentInfo({ name: realname, class: classname, stuid });
-                const mailKey = user._handleMailLower(email);
-                const nameKey = username.toLowerCase();
-                if (seenMail.has(mailKey) || await user.getByEmail('system', email)) throw new ValidationError('email', '', 'Already exists');
-                if (seenName.has(nameKey) || await user.getByUname('system', username)) throw new ValidationError('username', '', 'Already exists');
-                if (seenId.has(stuid) || await StudentModel.getStuInfoByStuId(stuid)) throw new ValidationError('stuid', '', 'Already exists');
-                seenMail.add(mailKey);
-                seenName.add(nameKey);
-                seenId.add(stuid);
-                udocs.push({ email, username, password, realname, classname, stuid });
-            } catch (e) {
-                messages.push(`Line ${i + 1}: ${e.message} ${e.params || ''}`);
-                errors++;
-            }
-        }
-        messages.push(`${udocs.length} students found.`);
-        if (!draft) {
-            for (const item of udocs) {
-                try {
-                    await StudentModel.createAccount(item.email, item.username, item.password, {
-                        name: item.realname, class: item.classname, stuid: item.stuid,
-                    });
-                    created++;
-                } catch (e) {
-                    messages.push(`${item.username}: ${e.message}`);
-                    errors++;
-                }
-            }
-        }
-        this.response.body.users = udocs;
-        this.response.body.messages = messages;
-        this.response.body.created = created;
-        this.response.body.errors = errors;
-    }
-}
 /* eslint-enable no-await-in-loop */
 
 const Priv = omit(PRIV, ['PRIV_DEFAULT', 'PRIV_NEVER', 'PRIV_NONE', 'PRIV_ALL']);
@@ -420,7 +360,6 @@ export async function apply(ctx) {
     ctx.Route('manage_setting', '/manage/setting', SystemSettingHandler);
     ctx.Route('manage_config', '/manage/config', SystemConfigHandler);
     ctx.Route('manage_user_import', '/manage/userimport', SystemUserImportHandler);
-    ctx.Route('manage_student_import', '/manage/studentimport', SystemStudentImportHandler);
     ctx.Route('manage_user_priv', '/manage/userpriv', SystemUserPrivHandler);
     ctx.Connection('manage_check', '/manage/check-conn', SystemCheckConnHandler);
 }
