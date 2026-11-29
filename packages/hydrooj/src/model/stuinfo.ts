@@ -2,6 +2,7 @@ import { pick } from 'lodash';
 import { LRUCache } from 'lru-cache';
 import { UserAlreadyExistError, UserNotFoundError, ValidationError } from '../error';
 import { Student } from '../interface';
+import { validStudentClass, validStudentId } from '../lib/student-info';
 import { Logger } from '../logger';
 import bus from '../service/bus';
 import db from '../service/db';
@@ -24,9 +25,9 @@ export function deleteStudentCache(studoc?: Student | string | null, receiver = 
 bus.on('student/delcache', (content) => deleteStudentCache(JSON.parse(content), true));
 
 export function validateStudentInfo(info: Partial<Student>) {
-    if (info.stuid !== undefined && !/^2(?:\d{7}|\d{12})$/.test(info.stuid)) throw new ValidationError('stuid');
+    if (info.stuid !== undefined && !validStudentId(info.stuid)) throw new ValidationError('stuid');
     if (info.name !== undefined && !/^[\u4E00-\u9FA5]{2,4}$/.test(info.name)) throw new ValidationError('name');
-    if (info.class !== undefined && !/^[\u4E00-\u9FA5]{2,4}[12][0-9]{3}$/.test(info.class)) throw new ValidationError('class');
+    if (info.class !== undefined && !validStudentClass(info.class)) throw new ValidationError('class');
 }
 
 class StudentModel {

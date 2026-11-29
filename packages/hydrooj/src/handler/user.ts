@@ -601,7 +601,7 @@ class StudentClassHandler extends Handler {
     @param('cls', Types.String)
     async get(domainId: string, cls: string) {
         const udocs = await student.getUserListByClassName(domainId, cls);
-        udocs.sort((a, b) => parseInt(a.stuid, 10) - parseInt(b.stuid, 10));
+        udocs.sort((a, b) => String(a.stuid || '').localeCompare(String(b.stuid || ''), 'zh-CN', { numeric: true }));
         const sdocsTemp = await Promise.all(udocs.map(async ({ _id }) => {
             const { updateAt } = await token.getMostRecentSessionByUid(_id, ['createAt', 'updateAt']) || { updateAt: null };
             return { _id, updateAt };
