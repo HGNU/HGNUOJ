@@ -4,7 +4,9 @@ import { readFileSync } from 'fs';
 import { get } from 'https';
 import { BlockList } from 'net';
 import { join } from 'path';
-import { avatar, ContestModel, ProblemModel, RecordModel, SettingModel, UserModel, Zip } from 'hydrooj';
+import { avatar, ContestModel, ProblemModel, RecordModel, SettingModel, StorageModel, UserModel, Zip } from 'hydrooj';
+import { avatarPng, MAX_AVATAR_BYTES, readAvatarBytes, uploadedAvatarPath } from './account-avatar';
+import { icpcClientAdapter } from './client-compat';
 import { buildResolverData, resolverTeamId, resolverWindowsBootstrap, resolverWindowsLauncher } from './resolver';
 import { avatarImage } from './scoreboard';
 import { finalizedSnapshot } from './scoring';
@@ -34,7 +36,7 @@ blocked.addSubnet('2001:db8::', 32, 'ipv6');
 const imageCache = new Map<string, { image: Image, expires: number }>();
 
 /** Fetch only public HTTPS images, pinning DNS and checking every redirect. No session is sent. */
-async function downloadImage(input: string, signal: AbortSignal, redirects = 0): Promise<Image> {
+async function downloadImage(input: string, signal: AbortSignal, redirects = 0): Promise<Buffer> {
     const url = new URL(input);
     if (url.protocol !== 'https:' || url.username || url.password || (url.port && url.port !== '443') || redirects > 3) {
         throw new Error('Invalid avatar URL');
@@ -56,7 +58,7 @@ async function downloadImage(input: string, signal: AbortSignal, redirects = 0):
     ) { throw new Error('Non-public avatar address'); }
     signal.throwIfAborted();
     const address = addresses.find((item) => item.family === 4) || addresses[0];
-    return new Promise<Image>((resolve, reject) => {
+    return new Promise<Buffer>((resolve, reject) => {
         const request = get(
             url,
             {
@@ -64,7 +66,7 @@ async function downloadImage(input: string, signal: AbortSignal, redirects = 0):
                 family: address.family,
                 agent: false,
                 lookup: (_hostname, _options, callback) => callback(null, address.address, address.family),
-                headers: { Accept: 'image/png,image/jpeg', 'User-Agent': 'HGNUOJ-Resolver-Export' },
+                headers: { Accept: 'image/png,image/jpeg,image/webp,image/gif', 'User-Agent': 'HGNUOJ-Resolver-Export' },
             },
             (response) => {
                 if ([301, 302, 303, 307, 308].includes(response.statusCode) && response.headers.location) {
@@ -75,7 +77,7 @@ async function downloadImage(input: string, signal: AbortSignal, redirects = 0):
                     );
                     return;
                 }
-                if (response.statusCode !== 200 || Number(response.headers['content-length'] || 0) > 512 * 1024) {
+                if (response.statusCode !== 200 || Number(response.headers['content-length'] || 0) > MAX_AVATAR_BYTES) {
                     response.resume();
                     reject(new Error('Avatar unavailable'));
                     return;
@@ -85,27 +87,13 @@ async function downloadImage(input: string, signal: AbortSignal, redirects = 0):
                 response.on('error', reject);
                 response.on('data', (chunk: Buffer) => {
                     size += chunk.length;
-                    if (size > 512 * 1024) {
+                    if (size > MAX_AVATAR_BYTES) {
                         response.destroy(new Error('Avatar too large'));
                         return;
                     }
                     chunks.push(chunk);
                 });
-                response.on('end', () => {
-                    const bytes = Buffer.concat(chunks);
-                    if (
-                        bytes.length >= 24
-                        && bytes.subarray(0, 8).equals(Buffer.from([137, 80, 78, 71, 13, 10, 26, 10]))
-                        && bytes.readUInt32BE(16) > 0
-                        && bytes.readUInt32BE(20) > 0
-                        && bytes.readUInt32BE(16) <= 4096
-                        && bytes.readUInt32BE(20) <= 4096
-                    ) {
-                        resolve({ bytes, extension: 'png', mime: 'image/png' });
-                    } else if (bytes.length > 4 && bytes[0] === 255 && bytes[1] === 216 && bytes[2] === 255) {
-                        resolve({ bytes, extension: 'jpg', mime: 'image/jpeg' });
-                    } else reject(new Error('Unsupported avatar image'));
-                });
+                response.on('end', () => resolve(Buffer.concat(chunks)));
             },
         );
         request.on('error', reject);
@@ -113,14 +101,21 @@ async function downloadImage(input: string, signal: AbortSignal, redirects = 0):
 }
 
 export async function accountImage(udoc: any, fallback: Image) {
-    const source = avatarImage(udoc?.avatar ? avatar(udoc.avatar, 160) : '', udoc?.avatar?.startsWith('gravatar:'));
-    if (!source.startsWith('https://')) return { image: fallback, fallback: true };
-    const cached = imageCache.get(source);
-    if (cached && cached.expires > Date.now()) return { image: cached.image, fallback: false };
     try {
-        const image = await downloadImage(source, AbortSignal.timeout(5000));
+        const localPath = uploadedAvatarPath(udoc?.avatar, udoc?._id);
+        const source = avatarImage(udoc?.avatar ? avatar(udoc.avatar, 160) : '', udoc?.avatar?.startsWith('gravatar:'));
+        const meta = localPath ? await StorageModel.getMeta(localPath) : null;
+        if (localPath && (!meta || !meta.size || meta.size > MAX_AVATAR_BYTES)) throw new Error('Invalid uploaded avatar');
+        if (!localPath && !source.startsWith('https://')) return { image: fallback, fallback: true };
+        const key = localPath ? `storage:${localPath}:${meta?.etag}:${meta?.lastModified}` : source;
+        const cached = imageCache.get(key);
+        if (cached && cached.expires > Date.now()) return { image: cached.image, fallback: false };
+        const bytes = localPath
+            ? await readAvatarBytes(await StorageModel.get(localPath))
+            : await downloadImage(source, AbortSignal.timeout(5000));
+        const image = { bytes: await avatarPng(bytes), extension: 'png', mime: 'image/png' };
         if (imageCache.size >= 256) imageCache.delete(imageCache.keys().next().value);
-        imageCache.set(source, { image, expires: Date.now() + 3600000 });
+        imageCache.set(key, { image, expires: Date.now() + 3600000 });
         return { image, fallback: false };
     } catch {
         return { image: fallback, fallback: true };
@@ -161,6 +156,7 @@ export async function createResolverPackage(tdoc: any, freezeMinutes?: string | 
         }),
     );
     const files = new Map<string, Buffer>([['contest/logo.png', fallback.bytes]]);
+    files.set('hgnu-onsite.jar', icpcClientAdapter());
     for (const team of data.collections.teams) {
         const image = images.get(team.id);
         const photo = `teams/${team.id}/photo.${image.extension}`;
@@ -203,16 +199,20 @@ export async function createResolverPackage(tdoc: any, freezeMinutes?: string | 
                 '   也可运行：start-resolver.cmd "C:\\tools\\resolver"。脚本已为本次启动设置微软雅黑，支持中文。',
                 '   多个 Java 共存时会跳过不兼容的版本；可用 -JavaHome "C:\\tools\\jdk-17" 指定 Java 目录。',
                 '   解压版 JDK/JRE 可放在本包的 runtime 文件夹中（其中应包含 bin\\java.exe）。',
-                '   手动运行时先执行 set "ICPC_FONT=Microsoft YaHei"，再运行 resolver.bat "C:\\contest-data\\hgnu"。',
-                '   Linux：ICPC_FONT="Noto Sans CJK SC" ./resolver.sh "/path/to/contest-data/hgnu"（需安装该字体）。',
-                '   macOS：ICPC_FONT="PingFang SC" ./resolver.sh "/path/to/contest-data/hgnu"。',
-                '4. 空格向前一步，b 向后一步，0 重开；使用 Resolver 自带快捷键调速。',
+                '   请保留 hgnu-onsite.jar。启动脚本会加载打星适配，不修改官方工具文件。',
+                '   Linux/macOS：在本包目录运行：',
+                '   java -javaagent:hgnu-onsite.jar -cp "/tools/resolver/lib/*" org.icpc.tools.resolver.Resolver . --speed 4',
+                '   可设置 ICPC_FONT 为已安装的中文字体，例如 Noto Sans CJK SC 或 PingFang SC。',
+                '4. 默认以 4 倍速度滚榜；可用 -Speed 2 或 -Speed 6 指定速度。',
+                '   空格向前一步，b 向后一步，0 重开；+ 或上方向键加速，- 或下方向键减速，2 快速前进一步。',
                 '',
                 `回放封榜时刻（UTC）：${data.manifest.freeze_at}`,
                 data.freeze.replay ? '原比赛未设置封榜，本包使用默认的赛后回放时长。' : '本包沿用原比赛的封榜时刻。',
                 '导出及滚榜均不会修改 OJ 的封榜、评测结果或 RP；滚完后由管理员按需解封比赛。',
                 '金银铜牌按比赛编辑中的配置导出，零题选手和打星选手不获奖。',
-                '打星选手的数据保留，但在 ICPC Resolver 正式排名与滚榜中隐藏。',
+                '每题最早通过的正式参赛者获得“最快解题奖”，按原提交时间确定；未通过的题目不产生该奖项。',
+                '获奖者名次确定后显示独立颁奖页，展示头像、班级-姓名和所获奖项；同一人的多个奖项合并展示。',
+                '打星选手显示 *，位于正式选手之后；保留过题和滚榜过程，不占正式名次，不参与奖牌分配。',
                 '头像已打包用于离线展示；获取失败的头像使用黄冈师范学院校徽。',
                 '滚榜显示名采用“班级-姓名”；原 OJ 账号资料保持不变。',
                 '系统错误、取消、忽略及格式错误判定不参与计分；编译错误不计罚时。',

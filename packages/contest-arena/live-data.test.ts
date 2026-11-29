@@ -114,11 +114,18 @@ test('pre-start data hides statements and submissions; out-of-window, other-doma
     assert.equal(result.scoreboard.rows[0].score.num_solved, 0);
 });
 
-test('starred participants remain hidden to official presentations and outside official API ranks', () => {
+test('starred participants remain visible to presentations without occupying official API ranks', () => {
     const result = build([record(100, 1), record(110, 1, 1, 2)], {},
         [{ uid: 1, attend: 1, unrank: true, journal: [] }, { uid: 2, attend: 1, journal: [] }]);
-    assert.equal(result.collections.teams.find((t) => t.id === 'team-1').hidden, true);
+    const starred = result.collections.teams.find((t) => t.id === 'team-1');
+    assert.equal(starred.hidden, false);
+    assert(starred.group_ids.includes('hgnu-unranked'));
+    assert.equal(result.contest.main_scoreboard_group_id, 'participants');
     assert.deepEqual(result.scoreboard.rows.map((r) => r.team_id), ['team-2']);
+    assert.equal(result.scoreboard.rows[0].rank, 1);
+    assert.equal(result.rows.find((r) => r.uid === 1).rank, '*');
+    assert(result.collections.submissions.some((s) => s.team_id === 'team-1'));
+    assert(result.collections.judgements.length > 0);
 });
 
 test('unsupported results fail closed; unchanged objects produce no redundant events', () => {

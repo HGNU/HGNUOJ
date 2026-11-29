@@ -116,17 +116,59 @@ test('all three medal bands are explicit; zero solves, cancelled and unofficial 
         { uid: 4, attend: 0, journal: [entry(1)] },
     ]);
     assert.deepEqual(
-        data.collections.awards.map((item) => [item.id, item.team_ids]),
+        data.collections.awards.filter((item) => item.id.endsWith('-medal')).map((item) => [item.id, item.team_ids]),
         [
             ['gold-medal', ['team-1']],
             ['silver-medal', []],
             ['bronze-medal', []],
         ],
     );
-    assert.equal(data.collections.teams.find((item) => item.id === 'team-2').hidden, true);
+    assert.equal(data.collections.teams.find((item) => item.id === 'team-2').hidden, false);
+    assert(data.collections.teams.find((item) => item.id === 'team-2').group_ids.includes('hgnu-unranked'));
     assert.equal(data.collections.teams.length, 3);
+    assert(data.collections.awards.every((item) => item.display_mode === 'detail'));
     assert.equal(data.manifest.ranked_participants, 2);
     assert.equal(data.manifest.final_standings.find((item) => item.team_id === 'team-2').rank, '*');
+});
+
+test('fastest-solving awards use the first official accepted submission, including after the freeze', () => {
+    const data = build([
+        { uid: 1, attend: 1, journal: [entry(61), entry(8000, 1, 2)] },
+        { uid: 2, attend: 1, unrank: true, journal: [entry(1), entry(2, 1, 2)] },
+        { uid: 3, attend: 1, journal: [entry(60), entry(7999, 1, 2)] },
+        { uid: 4, attend: 0, journal: [entry(3)] },
+        { uid: 5, attend: 1, registrationCancelled: true, journal: [entry(4)] },
+    ]);
+    const awards = data.collections.awards.filter((item) => item.id.startsWith('first-to-solve-'));
+    assert.deepEqual(awards, [
+        { id: 'first-to-solve-1', citation: '最快解题奖（A 题）', team_ids: ['team-3'], display_mode: 'detail' },
+        { id: 'first-to-solve-2', citation: '最快解题奖（B 题）', team_ids: ['team-3'], display_mode: 'detail' },
+    ]);
+    assert.equal(data.events.filter((item) => item.type === 'awards').length, 5);
+});
+
+test('rejudged failures, wrong answers and out-of-window solutions cannot win fastest-solving awards', () => {
+    const earlier = entry(60, 2);
+    const later = entry(120);
+    const rows = [
+        { uid: 1, attend: 1, journal: [entry(-1), earlier, entry(90, 7), entry(95, 9), entry(10800, 1, 2)] },
+        { uid: 3, attend: 1, journal: [later, later] },
+    ];
+    const awards = (values: any[]) => build(values).collections.awards.filter((item) => item.id.startsWith('first-to-solve-'));
+    assert.deepEqual(awards(rows).map((item) => [item.id, item.team_ids]), [['first-to-solve-1', ['team-3']]]);
+    assert.deepEqual(awards([{ ...rows[0], journal: [{ ...earlier, status: 1 }] }, rows[1]])[0].team_ids, ['team-1']);
+});
+
+test('fastest-solving awards remain available without medals, and same-second submissions have a stable winner', () => {
+    const first = entry(60);
+    const second = entry(60);
+    const rows = [{ uid: 1, attend: 1, journal: [first] }, { uid: 3, attend: 1, journal: [second] }];
+    for (const values of [rows, rows.toReversed()]) {
+        const data = build(values, { medals: { gold: 0, silver: 0, bronze: 0 } });
+        assert.deepEqual(data.collections.awards.filter((item) => item.id.endsWith('-medal')).map((item) => item.team_ids), [[], [], []]);
+        assert.deepEqual(data.collections.awards.filter((item) => item.id.startsWith('first-to-solve-')).map((item) => item.team_ids), [['team-1']]);
+    }
+    assert.equal(build([{ uid: 2, attend: 1, unrank: true, journal: [entry(1)] }]).collections.awards.length, 3);
 });
 
 test('same score/time/last-AC users remain tied, and team class captions include members', () => {

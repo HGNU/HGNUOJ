@@ -18,7 +18,7 @@ native-list stylesheet provides the onsite rule badge without rebuilding the
 unrelated native frontend bundles.
 
 The interface includes Home, Problemset, source-file Submit, submission details,
-Scoreboard, Languages, clarification requests/replies, jury broadcasts, balloon
+Scoreboard, clarification requests/replies, jury broadcasts, balloon
 delivery state and rejudging. Printing is not offered in the onsite interface;
 the former arena print route and native onsite printing APIs reject requests,
 including contests with a legacy `allowPrint` flag. Scoreboard print controls
@@ -173,7 +173,7 @@ to a tab or recovering a connection rechecks immediately. The waiting screen use
 the real team/display name even while its scoreboard row is hidden before start.
 
 The waiting page, two-column home screen and blue overview headings, problem
-and language card grids, compact submission/clarification tables, and large
+card grids, compact submission/clarification tables, and large
 submission/clarification dialogs follow the installed DOMjudge 9.0.0 team
 templates. Submission times retain seconds. Source viewing is collapsed by
 default, with Hydro's source download retained. Upload the statement PDF to the
@@ -236,10 +236,23 @@ freeze state. If the contest never froze, the export uses a replay-only freeze
 duration of 60 minutes, bounded by the contest duration.
 Pending judgements block export instead of being silently finalized. Cancelled
 registrations and non-scoring judgements are excluded; unofficial teams remain
-in the archive as hidden teams and do not affect Resolver's official ranks.
+in the archive as visible teams in the `hgnu-unranked` group. The bundled
+startup scripts load the HGNUOJ adapter so their rank is shown as `*` after
+official teams, without consuming an official rank or a medal. The adapter
+also applies to the official Presentation Client; using the tools directly
+without this startup package does not provide HGNUOJ's unofficial ranking.
 All three medal definitions are explicit, even when a band has zero recipients,
 so Resolver cannot replace the configured counts with default awards. After
 the ceremony an administrator can use the existing scoreboard-unfreeze action.
+Each problem with an accepted official submission also exports an explicit
+`first-to-solve-<problem>` award named `最快解题奖`. Winners use exact submission
+order and final verdicts, including post-freeze submissions; unofficial and
+cancelled registrations cannot take these awards. Medal and fastest-solving
+awards use the detailed individual award screen. The adapter preserves the
+Chinese award name when the official renderer merges several FTS awards for
+one person. The default Windows replay speed is 4x and can be changed with
+`-Speed` or the official client's runtime controls. Live Presentation retains
+the official current-standings view without predicted medal colouring.
 Resolver display names use `class-name`. The exported Windows launcher sets
 `ICPC_FONT=Microsoft YaHei` only for its own process, because the tool's bundled
 Helvetica font lacks Chinese glyphs. The launch guide also documents suitable
