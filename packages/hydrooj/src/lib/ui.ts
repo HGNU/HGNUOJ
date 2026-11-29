@@ -57,7 +57,10 @@ inject('Nav', 'record_main', {
 inject('Nav', 'ranking', { prefix: 'ranking' }, PERM.PERM_VIEW_RANKING);
 inject('Nav', 'discussion_main', { prefix: 'discussion' }, PERM.PERM_VIEW_DISCUSSION);
 inject('Nav', 'courses', { prefix: 'courses' }, PRIV.PRIV_USER_PROFILE);
-inject('Nav', 'training_main', { prefix: 'training' }, PERM.PERM_VIEW_TRAINING);
+inject(
+    'Nav', 'training_main', { prefix: 'training' },
+    PERM.PERM_VIEW_TRAINING, PRIV.PRIV_USER_PROFILE, (h) => h.user._id > 0,
+);
 inject('Nav', 'domain_dashboard', { prefix: 'domain' }, PERM.PERM_EDIT_DOMAIN);
 inject('Nav', 'manage_dashboard', { prefix: 'manage' }, PRIV.PRIV_EDIT_SYSTEM);
 inject('ProblemAdd', 'problem_create', { icon: 'add', text: 'Create Problem' });

@@ -1,16 +1,23 @@
 .algo-wiki
-  --wiki-accent: #215d8b
-  --wiki-line: rgba(81, 115, 142, .28)
-  --wiki-selected: rgba(58, 129, 187, .14)
-  --wiki-surface: rgba(81, 115, 142, .05)
-  --wiki-tag-bg: rgba(33, 93, 139, .1)
+  --wiki-card-bg: #fff
+  --wiki-text: #475569
+  --wiki-heading: #1e293b
+  --wiki-muted: #94a3b8
+  --wiki-border: #e7edf2
+  --wiki-accent: #2563a9
+  --wiki-active: #eef5fd
+  --wiki-surface: #f8fafc
+  --wiki-line: #e2e8f0
+  --wiki-selected: #eef5fd
+  --wiki-tag-bg: rgba(37, 99, 169, .09)
+  --wiki-shadow: 0 4px 20px #243b5310
   --wiki-danger: #c62828
   width: calc(100% - 2rem)
-  max-width: 1200px
+  max-width: 1320px
   margin: 0 auto 2.5rem
 
   @media (min-width: 1000px) and (max-width: 1279px)
-    max-width: 980px
+    max-width: 1120px
 
   &__directory
     margin: 1rem 0
@@ -21,7 +28,7 @@
     align-items: end
     gap: .6rem
     padding: .65rem 0
-    border-bottom: 1px solid var(--wiki-line)
+    border-bottom: 1px solid var(--wiki-border)
 
     label, input
       width: 100%
@@ -38,7 +45,7 @@
     align-items: flex-end
     justify-content: space-between
     gap: 1rem 1.5rem
-    border-bottom: 1px solid var(--wiki-line)
+    border-bottom: 1px solid var(--wiki-border)
     padding: 0 0 1rem
     margin-bottom: 1.5rem
 
@@ -56,7 +63,7 @@
   &__name,
   &__name:visited
     display: inline-block
-    color: inherit
+    color: var(--wiki-heading)
     font-size: 1.75rem
     font-weight: 700
     line-height: 1.25
@@ -96,85 +103,160 @@
 
   &__grid
     display: grid
-    grid-template-columns: 12.5rem minmax(0, 1fr)
+    grid-template-columns: 15.5rem minmax(0, 1fr)
     gap: 1.5rem
     align-items: start
 
   &__grid--article
-    grid-template-columns: 12.5rem minmax(0, 1fr) 11rem
+    grid-template-columns: 15rem minmax(0, 1fr) 14.5rem
 
   &__rail
     position: sticky
     top: 4.5rem
-    max-height: calc(100vh - 5.5rem)
-    overflow-y: auto
+    display: flex
+    flex-direction: column
+    max-height: calc(100dvh - 5.5rem)
+    color: var(--wiki-text)
+    background: var(--wiki-card-bg)
+    border: 1px solid var(--wiki-border)
+    border-radius: 12px
+    box-shadow: var(--wiki-shadow)
+    font-size: 13px
+    line-height: 1.55
+    overflow: hidden
 
-    h2
-      font-size: 1rem
-      font-weight: 700
-      margin: .375rem 0 .75rem
+  &__rail-head
+    display: flex
+    align-items: center
+    justify-content: space-between
+    gap: 8px
+    padding: 15px 16px 10px
+    flex-shrink: 0
 
-  &__rail--right
-    border-inline-start: 1px solid var(--wiki-line)
-    padding-inline-start: .875rem
+  &__rail-title
+    font-size: 16px
+    font-weight: 600
+    line-height: 1.35
+    color: var(--wiki-heading)
+    margin: 0
+
+  &__rail-count
+    color: var(--wiki-muted)
+    font-size: 12px
+    font-weight: 400
+    white-space: nowrap
 
   &__rail-empty
-    font-size: .875rem
-    opacity: .72
+    font-size: 13px
+    color: var(--wiki-muted)
+    padding: 4px 10px 10px
     margin: 0
+
+  &__rail-shortcuts
+    display: flex
+    justify-content: space-between
+    gap: 8px
+    border-top: 1px solid var(--wiki-border)
+    padding: 8px 12px
+    flex-shrink: 0
+
+  &__rail-shortcut
+    padding: 4px
+    color: var(--wiki-accent)
+    font-size: 12px
+    text-decoration: none
+
+    &:hover
+      text-decoration: underline
 
   &__mobile
     display: none
 
-  &__links ul,
+  &__links
+    margin: 0
+    padding: 0 8px 8px
+    overflow-y: auto
+    overscroll-behavior: contain
+    scrollbar-width: thin
+
+    ul
+      list-style: none
+      padding: 0
+      margin: 0
+
+    h3
+      font-size: 12px
+      font-weight: 600
+      color: var(--wiki-muted)
+      padding: 10px 10px 4px
+      margin: 6px 0 2px
+      border-top: 1px solid var(--wiki-border)
+
+      &:first-of-type
+        border-top: none
+        margin-top: 2px
+
+    a
+      display: block
+      padding: 8px 10px
+      border-left: 2px solid transparent
+      border-radius: 4px
+      color: var(--wiki-text)
+      overflow-wrap: anywhere
+      text-decoration: none
+      transition: background-color .15s ease, color .15s ease
+
+    a:hover
+      background: var(--wiki-active)
+      color: var(--wiki-accent)
+      text-decoration: none
+
+    a[aria-current]
+      background: var(--wiki-active)
+      color: var(--wiki-accent)
+      border-left-color: var(--wiki-accent)
+      font-weight: 600
+
+  &__subheading a
+    padding-left: 22px
+    font-size: 12.5px
+
   &__cards,
   &__tags
     list-style: none
     padding: 0
     margin: 0
 
-  &__links
-    h3
-      font-size: .875rem
-      font-weight: 700
-      margin: 1rem .5rem .375rem
-
-    a
-      display: block
-      color: inherit
-      padding: .375rem .5rem
-      border-radius: .25rem
-      overflow-wrap: anywhere
-
-    a:hover,
-    a[aria-current="page"]
-      background: var(--wiki-selected)
-      color: var(--wiki-accent)
-
-    a[aria-current="page"]
-      font-weight: 700
-
-  &__subheading
-    padding-inline-start: .75rem
+  &__anchor-marker
+    display: block
+    height: 1px
+    margin: 0
+    padding: 0
+    scroll-margin-top: 4.5rem
 
   &__reader
     min-width: 0
     width: 100%
-    padding: clamp(1.125rem, 2.5vw, 2rem)
+    background: var(--wiki-card-bg)
+    border: 1px solid var(--wiki-border)
+    border-radius: 12px
+    box-shadow: var(--wiki-shadow)
+    padding: clamp(1.35rem, 2.5vw, 2.25rem)
     margin: 0
     overflow-wrap: anywhere
 
     h1,
     > h2
-      font-size: clamp(1.5rem, 3vw, 2rem)
+      font-size: clamp(1.5rem, 2.8vw, 1.95rem)
       font-weight: 700
-      line-height: 1.25
+      line-height: 1.3
+      color: var(--wiki-heading)
       margin: 0 0 .75rem
 
   &__article-header
-    border-bottom: 1px solid var(--wiki-line)
-    margin-bottom: 1.5rem
-    padding-bottom: 1rem
+    border-bottom: 1px solid var(--wiki-border)
+    margin-bottom: 1.75rem
+    padding-bottom: 1.25rem
 
   &__meta
     display: flex
@@ -182,14 +264,14 @@
     align-items: center
     justify-content: space-between
     gap: .5rem 1rem
-    margin-bottom: .375rem
+    margin-bottom: .5rem
 
     .algo-wiki__eyebrow
       margin: 0
 
   &__updated
     font-size: .8125rem
-    opacity: .72
+    color: var(--wiki-muted)
 
   &__article-title
     display: flex
@@ -203,9 +285,10 @@
 
   &__intro
     font-size: 1rem
-    line-height: 1.65
-    opacity: .88
-    margin: 0 0 .75rem
+    line-height: 1.7
+    color: var(--wiki-text)
+    opacity: .9
+    margin: .5rem 0 .875rem
 
   &__tags
     display: flex
@@ -216,41 +299,118 @@
     li
       font-size: .75rem
       line-height: 1.4
-      padding: .125rem .5rem
+      padding: .15rem .55rem
       border-radius: 999px
       background: var(--wiki-tag-bg)
       color: var(--wiki-accent)
 
   &__content
+    font-size: 15px
+    line-height: 1.8
+    color: var(--wiki-text)
+
     h2[id],
-    h3[id]
+    h3[id],
+    h4[id]
       scroll-margin-top: 4.5rem
+
+    h2
+      font-size: 1.35rem
+      font-weight: 700
+      color: var(--wiki-heading)
+      padding-bottom: .45rem
+      margin: 2rem 0 1rem
+      border-bottom: 1px solid var(--wiki-border)
+
+      &:first-child
+        margin-top: 0
+
+    h3
+      font-size: 1.125rem
+      font-weight: 600
+      color: var(--wiki-heading)
+      margin: 1.5rem 0 .75rem
+
+    h4, h5, h6
+      color: var(--wiki-heading)
+      margin: 1.25rem 0 .5rem
+
+    p
+      margin: 0 0 1rem
+
+    blockquote
+      margin: 1.1rem 0
+      padding: .85rem 1.1rem
+      border-left: 3px solid var(--wiki-accent)
+      border-radius: 0 8px 8px 0
+      background: var(--wiki-active)
+      color: var(--wiki-text)
+
+      > :last-child
+        margin-bottom: 0
+
+    hr
+      border: 0
+      border-top: 1px solid var(--wiki-border)
+      margin: 1.75rem 0
+
+    :not(pre) > code
+      padding: .15em .4em
+      border-radius: 4px
+      background: var(--wiki-tag-bg)
+      color: var(--wiki-accent)
+      font-size: .88em
 
     pre
       overflow-x: auto
       padding-top: 2.25rem
-      border-radius: .375rem
-      border: 1px solid var(--wiki-line)
+      border-radius: 8px
+      border: 1px solid var(--wiki-border)
+      margin: 1.1rem 0
 
     pre > code
       overflow-wrap: normal
 
+    img
+      max-width: 100%
+      height: auto
+      border-radius: 8px
+
+    details
+      margin: 1rem 0
+      padding: .75rem 1rem
+      border: 1px solid var(--wiki-border)
+      border-radius: 8px
+      background: var(--wiki-surface)
+
+      summary
+        cursor: pointer
+        font-weight: 600
+        color: var(--wiki-heading)
+
     table
       width: 100%
       border-collapse: collapse
-      margin: 1rem 0
+      margin: 1.1rem 0
+      font-size: .9375rem
 
       th, td
-        border: 1px solid var(--wiki-line)
-        padding: .5rem .75rem
+        border: 1px solid var(--wiki-border)
+        padding: .55rem .8rem
 
       th
         background: var(--wiki-surface)
+        color: var(--wiki-heading)
+        font-weight: 600
+
+      tbody tr:hover
+        background: var(--wiki-active)
 
   &__list-title
     margin: 1.75rem 0 .75rem
     font-size: 1.0625rem
     font-weight: 700
+    color: var(--wiki-heading)
 
   &__cards
     display: grid
@@ -268,16 +428,17 @@
     flex-direction: column
     width: 100%
     padding: 1rem 1.125rem
-    border: 1px solid var(--wiki-line)
-    border-radius: .5rem
+    border: 1px solid var(--wiki-border)
+    border-radius: 10px
     background: var(--wiki-surface)
     color: inherit
     text-decoration: none
-    transition: border-color .18s ease, background-color .18s ease, transform .18s ease
+    transition: border-color .18s ease, background-color .18s ease, box-shadow .18s ease, transform .18s ease
 
     &:hover
       border-color: var(--wiki-accent)
-      background: var(--wiki-selected)
+      background: var(--wiki-active)
+      box-shadow: var(--wiki-shadow)
       transform: translateY(-1px)
 
   &__card-head
@@ -295,13 +456,13 @@
   &__card-badge
     flex-shrink: 0
     font-size: .75rem
-    opacity: .72
+    color: var(--wiki-muted)
 
   &__card-summary
     margin: 0
     font-size: .9375rem
     line-height: 1.55
-    opacity: .9
+    color: var(--wiki-text)
 
   &__card-cta
     margin-top: auto
@@ -313,8 +474,8 @@
   &__empty
     margin-top: 1rem
     padding: 1.5rem
-    border: 1px dashed var(--wiki-line)
-    border-radius: .5rem
+    border: 1px dashed var(--wiki-border)
+    border-radius: 10px
     background: var(--wiki-surface)
 
     .button
@@ -323,11 +484,12 @@
   &__empty-title
     font-size: 1.0625rem
     font-weight: 700
+    color: var(--wiki-heading)
     margin: 0 0 .375rem
 
   &__empty-desc
     margin: 0 0 .5rem
-    opacity: .82
+    color: var(--wiki-text)
 
   &__pager
     display: grid
@@ -335,7 +497,7 @@
     gap: .875rem
     margin-top: 2rem
     padding-top: 1.25rem
-    border-top: 1px solid var(--wiki-line)
+    border-top: 1px solid var(--wiki-border)
 
     @media (max-width: 640px)
       grid-template-columns: minmax(0, 1fr)
@@ -344,22 +506,24 @@
     display: flex
     flex-direction: column
     gap: .25rem
-    padding: .75rem 1rem
-    border: 1px solid var(--wiki-line)
-    border-radius: .5rem
+    padding: .85rem 1rem
+    border: 1px solid var(--wiki-border)
+    border-radius: 10px
+    background: var(--wiki-surface)
     color: inherit
     text-decoration: none
+    transition: border-color .18s ease, background-color .18s ease
 
     &:hover
       border-color: var(--wiki-accent)
-      background: var(--wiki-selected)
+      background: var(--wiki-active)
 
     &--next
       text-align: right
 
   &__pager-label
     font-size: .75rem
-    opacity: .72
+    color: var(--wiki-muted)
 
   &__pager-title
     color: var(--wiki-accent)
@@ -411,7 +575,7 @@
 
   &__field-hint
     font-size: .875rem
-    opacity: .8
+    color: var(--wiki-muted)
     margin: .25rem 0 .625rem
 
   &__markdown
@@ -431,7 +595,7 @@
   &__delete-form
     margin-top: 1.5rem
     padding-top: 1rem
-    border-top: 1px solid var(--wiki-line)
+    border-top: 1px solid var(--wiki-border)
     display: flex
     justify-content: flex-end
 
@@ -443,16 +607,28 @@
   button:focus-visible,
   input:focus-visible,
   summary:focus-visible
-    outline: 2px solid var(--wiki-accent)
-    outline-offset: 2px
+    outline: 2px solid #58a4f0
+    outline-offset: -2px
 
 .theme--dark .algo-wiki
-  --wiki-accent: #9ccdee
-  --wiki-line: rgba(151, 183, 207, .3)
-  --wiki-selected: rgba(128, 188, 233, .18)
-  --wiki-surface: rgba(151, 183, 207, .07)
-  --wiki-tag-bg: rgba(156, 205, 238, .16)
+  --wiki-card-bg: #323334
+  --wiki-text: #e2e8f0
+  --wiki-heading: #f8fafc
+  --wiki-muted: #a8b1bd
+  --wiki-border: #4a4e54
+  --wiki-accent: #75beff
+  --wiki-active: #293e54
+  --wiki-surface: #2b2d30
+  --wiki-line: #4a4e54
+  --wiki-selected: #293e54
+  --wiki-tag-bg: rgba(117, 190, 255, .16)
+  --wiki-shadow: 0 4px 20px rgba(0, 0, 0, .28)
   --wiki-danger: #ff7b7b
+
+@media (max-width: 1180px)
+  .algo-wiki__grid--article
+    grid-template-columns: 13.5rem minmax(0, 1fr) 12.5rem
+    gap: 1rem
 
 @media (max-width: 959px)
   .algo-wiki
@@ -468,22 +644,35 @@
 
     &__mobile
       display: grid
-      gap: .5rem
+      gap: .625rem
 
       details
-        border: 1px solid var(--wiki-line)
-        border-radius: .375rem
+        background: var(--wiki-card-bg)
+        border: 1px solid var(--wiki-border)
+        border-radius: 12px
+        box-shadow: var(--wiki-shadow)
+        overflow: hidden
 
       summary
+        display: flex
+        align-items: center
+        justify-content: space-between
+        list-style: none
         cursor: pointer
+        font-size: 14px
         font-weight: 600
-        padding: .75rem
+        color: var(--wiki-heading)
+        padding: 12px 16px
 
-      nav
-        padding: 0 .75rem .75rem
+        &::-webkit-details-marker
+          display: none
+
+      .algo-wiki__links
+        max-height: 55vh
+        padding: 0 8px 8px
 
       a
-        padding: .625rem .5rem
+        padding: 10px
 
 @media (max-width: 540px)
   .algo-wiki__header

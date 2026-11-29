@@ -24,10 +24,16 @@ class WikiHandler extends Handler {
   protected get canEditWiki() {
     return this.user._id > 0 && this.user.hasPriv(PRIV.PRIV_USER_PROFILE) && this.user.hasPerm(PERM.PERM_EDIT_WIKI);
   }
+
+  protected checkReader() {
+    if (!(this.user._id > 0)) throw new PrivilegeError(PRIV.PRIV_USER_PROFILE);
+    this.checkPriv(PRIV.PRIV_USER_PROFILE);
+  }
 }
 
 export class WikiIndexHandler extends WikiHandler {
   async get() {
+    this.checkReader();
     const store = this.wikiStore;
     const input = this.context.query.q;
     const searching = typeof input === 'string' && input.trim();
@@ -35,10 +41,12 @@ export class WikiIndexHandler extends WikiHandler {
       searching ? store.searchSources() : store.list(),
       store.getDirectorySettings(),
     ]);
+    const categories = getWikiCategories(articles, settings);
     this.response.template = 'wiki_main.html';
     this.response.body = {
       page_name: 'Wiki',
-      categories: getWikiCategories(articles, settings),
+      categories,
+      totalArticles: categories.reduce((sum, group) => sum + group.articles.length, 0),
       canEditWiki: this.canEditWiki,
       splitWikiAliases,
       ...searchWiki(input, searching ? articles as WikiSource[] : [], settings),
@@ -48,6 +56,7 @@ export class WikiIndexHandler extends WikiHandler {
 
 export class WikiArticleHandler extends WikiHandler {
   async get() {
+    this.checkReader();
     const store = this.wikiStore;
     const [{ source, updatedAt }, articles, settings] = await Promise.all([
       store.getWithMeta(this.context.params.slug), store.list(), store.getDirectorySettings(),
@@ -60,6 +69,7 @@ export class WikiArticleHandler extends WikiHandler {
     this.response.body = {
       page_name: 'Wiki',
       categories,
+      totalArticles: categories.reduce((sum, group) => sum + group.articles.length, 0),
       article,
       prevArticle,
       nextArticle,
@@ -153,11 +163,13 @@ export class WikiDirectoryHandler extends WikiEditorHandler {
     this.checkEditor();
     const store = this.wikiStore;
     const [articles, settings] = await Promise.all([store.list(), store.getDirectorySettings()]);
+    const categories = getWikiCategories(articles, settings);
     this.UiContext.extraTitleContent = '管理目录';
     this.response.template = 'wiki_main.html';
     this.response.body = {
       page_name: 'Wiki',
-      categories: getWikiCategories(articles, settings),
+      categories,
+      totalArticles: categories.reduce((sum, group) => sum + group.articles.length, 0),
       directory: getWikiDirectory(articles, settings),
       canEditWiki: this.canEditWiki,
       limits: wikiLimits,
