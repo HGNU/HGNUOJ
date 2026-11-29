@@ -41,7 +41,8 @@ interface BoardResult<T> {
 }
 
 const MEMBER = { uid: { $gt: 1 }, join: true } as const;
-// Same class format as validateStudentInfo; MongoDB PCRE uses \z for strict end of input.
+// Cohort rankings use formal class names; profiles may also contain school/organization names.
+// MongoDB PCRE uses \z for strict end of input.
 const CLASS_COHORT = '^[\u4E00-\u9FA5]{2,4}([12][0-9])[0-9]{2}\\z';
 const STALE_AFTER_MS = 36 * 60 * 60 * 1000; // Daily refresh plus time for jobs to finish.
 

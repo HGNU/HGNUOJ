@@ -76,7 +76,6 @@ const views = new Set([
     'scoreboard',
     'clarifications',
     'clarification',
-    'languages',
     'jury',
 ]);
 const alphabet = (index: number) => String.fromCharCode(65 + index);
@@ -313,7 +312,7 @@ export class ArenaBaseHandler extends ContestDetailBaseHandler {
         if (before && !this.jury && ['problem', 'problems', 'submit', 'submission', 'scoreboard'].includes(view)) {
             throw new ValidationError('比赛尚未开始');
         }
-        if (!before && !ended && !this.tsdoc?.attend && !this.jury && !['home', 'scoreboard', 'languages'].includes(view)) {
+        if (!before && !ended && !this.tsdoc?.attend && !this.jury && !['home', 'scoreboard'].includes(view)) {
             throw new PermissionError(PERM.PERM_ATTEND_CONTEST);
         }
         if (view === 'scoreboard') {

@@ -37,6 +37,22 @@ test('the Problemset heading exposes the separately selected combined PDF only w
     assert(!env.render('arena_page.html', { arena: { ...arena, statement: '' } }).includes('/contest/arena/statement'));
 });
 
+test('onsite navigation omits Languages for every role while source submission still selects a compiler', () => {
+    const env = new nunjucks.Environment(new nunjucks.FileSystemLoader(fileURLToPath(new URL('./templates/', import.meta.url))));
+    env.addFilter('json', (value) => JSON.stringify(value));
+    for (const role of [{ jury: true }, { participant: true }, { publicInterface: true }]) {
+        const arena = { ...role, view: 'home', links: {}, problems: [{ pid: 1, languages: ['cc.cc20'] }],
+            languages: [{ id: 'cc.cc20', name: 'C++20', extension: 'cpp' }] };
+        const html = env.render('arena_page.html', { arena });
+        assert.doesNotMatch(html, /Allowed Languages|>\s*Languages\s*<|i-language/);
+    }
+    const form = env.render('arena/submit-form.html', { arena: { links: {}, problems: [{ pid: 1, languages: ['cc.cc20'] }],
+        languages: [{ id: 'cc.cc20', name: 'C++20', extension: 'cpp' }], canSubmit: true } });
+    assert.match(form, /data-submit-language/);
+    assert.match(form, /value="cc\.cc20"/);
+    assert.match(form, /C\+\+20/);
+});
+
 test('presentation management immediately shows connection details and all four startup downloads', () => {
     const env = new nunjucks.Environment(new nunjucks.FileSystemLoader(fileURLToPath(new URL('./templates/', import.meta.url))));
     env.addGlobal('url', (name) => `/${name}`);

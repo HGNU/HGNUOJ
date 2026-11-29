@@ -161,7 +161,30 @@ export function buildResolverData(
         id: `${kind}-medal`,
         citation: ['金牌', '银牌', '铜牌'][index],
         team_ids: rows.filter((row) => medalFor(row, medals) === kind).map((row) => resolverTeamId(row.uid)),
+        display_mode: 'detail',
     }));
+    // Use the final accepted submissions, in exact submission order, rather than
+    // rounded scoreboard minutes or judge completion time. Unofficial teams do
+    // not take an award away from the first eligible participant.
+    const eligibleTeams = new Set(rows.filter((row) => !row.unrank).map((row) => resolverTeamId(row.uid)));
+    const accepted = new Set(judgements.filter((item) => item.judgement_type_id === 'AC').map((item) => item.submission_id));
+    const fastest = new Map<string, string>();
+    for (const submission of submissions) {
+        if (eligibleTeams.has(submission.team_id) && accepted.has(submission.id) && !fastest.has(submission.problem_id)) {
+            fastest.set(submission.problem_id, submission.team_id);
+        }
+    }
+    for (const problem of problems) {
+        const winner = fastest.get(problem.id);
+        if (winner) {
+            awards.push({
+                id: `first-to-solve-${problem.id}`,
+                citation: `最快解题奖（${problem.label} 题）`,
+                team_ids: [winner],
+                display_mode: 'detail',
+            });
+        }
+    }
     const judgementTypes = [...new Map(Object.values(resolverJudgements).map((value) => [value.id, value])).values()];
     const collections = {
         groups,

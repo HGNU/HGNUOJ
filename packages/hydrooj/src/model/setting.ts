@@ -10,6 +10,7 @@ import { LangConfig, parseLang } from '@hydrooj/common';
 import { findFileSync, randomstring } from '@hydrooj/utils';
 import { Context, Service } from '../context';
 import { Setting as _Setting } from '../interface';
+import { validStudentClass, validStudentId } from '../lib/student-info';
 import { Logger } from '../logger';
 import * as builtin from './builtin';
 
@@ -256,11 +257,11 @@ PreferenceSetting(
 
 AccountSetting(
     Setting('setting_student', 'stuid', '', 'text', 'Stu_ID',
-        '', FLAG_DISABLED | FLAG_PUBLIC, (s) => /^2(?:\d{7}|\d{12})$/.test(s)),
+        '', FLAG_DISABLED | FLAG_PUBLIC, validStudentId),
     Setting('setting_student', 'name', '', 'text', 'Stu_RealName',
         '', FLAG_DISABLED | FLAG_PUBLIC, (s) => /^[\u4E00-\u9FA5]{2,4}$/.test(s)),
     Setting('setting_student', 'class', null, 'text', 'Stu_ClassName',
-        '', FLAG_PUBLIC, (s) => /^[\u4E00-\u9FA5]{2,4}[12][0-9]{3}$/.test(s)),
+        '', FLAG_PUBLIC, validStudentClass),
     Setting('setting_info', 'avatar', '', 'text', 'Avatar',
         'Allow using gravatar:email qq:id github:name url:link format.'),
     Setting('setting_info', 'qq', null, 'text', 'QQ'),

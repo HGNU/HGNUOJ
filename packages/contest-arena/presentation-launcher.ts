@@ -2,9 +2,11 @@
 import { readFileSync } from 'fs';
 import { join } from 'path';
 import { Zip } from 'hydrooj';
+import { icpcClientAdapter } from './client-compat';
 
 export async function presentationPackage(connection: { url: string, username: string, password: string, mode: string }) {
     const files = new Map<string, Buffer>([
+        ['hgnu-onsite.jar', icpcClientAdapter()],
         ['connection.json', Buffer.from(`${JSON.stringify(connection, null, 2)}\n`)],
         ['start-presentation.cmd', Buffer.from(readFileSync(join(__dirname, 'launcher/start-presentation.cmd'), 'utf8')
             .replace(/\r?\n/g, '\r\n'))],
@@ -14,6 +16,7 @@ export async function presentationPackage(connection: { url: string, username: s
             '下载并解压官方 ICPC Presentation Client，准备 64 位 Java 17 或更新版本。',
             '将客户端目录放在本包内，双击 start-presentation.cmd；也可按提示输入客户端目录。',
             '连接信息仅用于本场比赛公开展示，可在比赛管理中重置或停用。',
+            '请保留 hgnu-onsite.jar 并使用本包的启动脚本：打星选手显示 *，不占正式名次。',
             '退出大屏按 Ctrl+Q。', '',
         ].join('\n'))],
     ]);

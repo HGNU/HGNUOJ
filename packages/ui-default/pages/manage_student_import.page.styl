@@ -1,0 +1,613 @@
+.page--manage_student_import.hasjs
+  height: 100%
+  overflow: hidden
+  body
+    height: 100vh
+    height: 100dvh
+    overflow: hidden
+  #panel
+    height: 100%
+    min-height: 0
+  .main
+    display: flex
+    flex-direction: column
+    min-height: 0
+    padding: 62px 0 14px
+  .student-import-layout
+    display: flex
+    flex: 1
+    min-height: 0
+    width: 96%
+    max-width: 1600px
+    &:before, &:after
+      display: none
+    > .columns
+      display: flex
+      min-width: 0
+      min-height: 0
+      padding: 0
+  .footer
+    display: none
+  .omnibar-toggle
+    display: none
+  @media(max-width: 767px)
+    .main
+      padding: 10px 0
+
+#student-import
+  color: #293e50
+  display: flex
+  flex-direction: column
+  flex: 1
+  min-width: 0
+  min-height: 0
+  gap: 12px
+  .section
+    overflow: hidden
+    margin: 0
+    flex-shrink: 0
+    &:before, &:after
+      display: none
+  .section__body
+    padding: 16px 20px
+  .student-import-sheet
+    display: flex
+    flex-direction: column
+    flex: 1
+    min-height: 0
+  .student-import-tools, .student-import-footer
+    flex-shrink: 0
+  .student-import-back
+    display: inline-block
+    font-size: 12px
+    color: #7895aa
+    margin-bottom: 10px
+  .student-import-title
+    display: flex
+    align-items: center
+    justify-content: space-between
+    gap: 14px
+    h1
+      font-size: 22px
+      font-weight: 500
+      margin: 0 0 8px
+    p
+      color: #7b8d9c
+      font-size: 13px
+      margin: 0
+  .student-import-badge
+    color: #387da8
+    background: #eff6fc
+    border-radius: 6px
+    padding: 8px 10px
+    white-space: nowrap
+    font-size: 12px
+  .student-import-steps
+    display: flex
+    gap: 35px
+    list-style: none
+    margin: 14px 0 0
+    padding: 12px 0 0
+    border-top: 1px solid #e9eef2
+    color: #8b9ba7
+    font-size: 13px
+    li
+      display: flex
+      align-items: center
+      gap: 8px
+    b
+      display: grid
+      place-items: center
+      width: 25px
+      height: 25px
+      border-radius: 50%
+      background: #eff3f6
+      font-weight: 500
+    .active
+      color: #287cb0
+      b
+        color: #fff
+        background: #5b9fcf
+  .student-import-toolbar, .student-import-actions, .student-import-options, .student-import-submit-bar, .student-import-footer
+    display: flex
+    align-items: center
+    gap: 10px
+    flex-wrap: wrap
+  .student-import-toolbar, .student-import-options, .student-import-submit-bar, .student-import-footer
+    justify-content: space-between
+  .button
+    margin: 0
+    font-size: 13px
+    min-height: 35px
+    display: inline-flex
+    align-items: center
+    justify-content: center
+    gap: 5px
+  .student-import-link
+    padding: 5px 0
+    border: 0
+    background: transparent
+    color: #337ca7
+    cursor: pointer
+    font: inherit
+    font-size: 13px
+  button:disabled
+    opacity: .5
+    cursor: not-allowed
+    box-shadow: none
+  .student-import-options
+    border-top: 1px solid #edf1f4
+    margin-top: 12px
+    padding-top: 12px
+  .student-import-toggle
+    display: flex
+    align-items: center
+    gap: 10px
+    font-size: 13px
+    cursor: pointer
+    position: relative
+    input
+      position: absolute
+      z-index: 1
+      cursor: pointer
+      opacity: 0
+      width: 38px
+      height: 24px
+      margin: 0
+    input:focus-visible + span
+      outline: 2px solid #6aa9d2
+      outline-offset: 3px
+    input:checked + span
+      background: #5b9fcf
+      &:after
+        transform: translateX(16px)
+    input:disabled + span
+      opacity: .55
+    small
+      color: #8395a4
+      display: block
+      font-size: 12px
+      margin-top: 3px
+  .student-import-switch
+    pointer-events: none
+    display: block
+    flex-shrink: 0
+    width: 38px
+    height: 22px
+    border-radius: 20px
+    background: #c7d4de
+    position: relative
+    transition: background .15s
+    &:after
+      content: ''
+      position: absolute
+      width: 16px
+      height: 16px
+      border-radius: 50%
+      background: #fff
+      top: 3px
+      left: 3px
+      transition: transform .15s
+  .student-import-scroll
+    overflow: auto
+    flex: 1
+    min-height: 0
+    overscroll-behavior: contain
+    scrollbar-gutter: stable
+    &:focus-visible
+      outline: 2px solid #6aa9d2
+      outline-offset: -2px
+  .student-import-avatar
+    display: grid
+    place-items: center
+    background: #eef4f9
+    color: #8dabc1
+    flex-shrink: 0
+    overflow: hidden
+    border-radius: 50%
+    width: 40px
+    height: 40px
+    margin: 0 auto
+    img
+      display: block
+      width: 100%
+      height: 100%
+      object-fit: cover
+    .icon
+      font-size: 22px
+  .student-import-table
+    width: 100%
+    min-width: 1120px
+    table-layout: fixed
+    border-collapse: collapse
+    font-size: 13px
+    th
+      text-align: left
+      color: #8495a3
+      font-weight: 400
+      background: #f7f9fb
+      padding: 12px 7px
+      border-top: 1px solid #e8eef3
+      border-bottom: 1px solid #e8eef3
+      position: sticky
+      top: 0
+      z-index: 1
+      small
+        font-size: 11px
+        color: #9ca9b4
+    th:nth-child(1)
+      width: 48px
+      text-align: center
+    th:nth-child(2)
+      width: 64px
+      text-align: center
+    th:nth-child(3)
+      width: 100px
+    th:nth-child(4)
+      width: 150px
+    th:nth-child(5), th:nth-child(6)
+      width: 160px
+    th:nth-child(7)
+      width: 190px
+    th:nth-child(8)
+      width: 180px
+    th:nth-child(9)
+      width: 36px
+    th:nth-child(10)
+      width: 54px
+      text-align: center
+    td
+      padding: 14px 7px
+      border-bottom: 1px solid #edf1f4
+      vertical-align: top
+    .textbox
+      display: block
+      width: 100%
+      min-width: 0
+      height: 38px
+      line-height: 1.4
+      padding: 6px 8px
+      margin: 0
+      font-size: 12px
+      background: #fff
+    [aria-invalid=true]
+      border-color: #d78d8a
+      background: #fff9f8
+    input:disabled
+      background: #f4f7f9
+      color: #718693
+  .student-import-index
+    color: #96a7b3
+    font-size: 12px
+    text-align: center
+  .student-import-number
+    display: grid
+    place-items: center
+    height: 40px
+  .student-import-email
+    display: block
+    margin-top: 5px
+    font-size: 11px
+    color: #8295a4
+    max-width: 190px
+    overflow: hidden
+    text-overflow: ellipsis
+    white-space: nowrap
+  .student-import-password
+    display: flex
+    align-items: center
+    gap: 4px
+    min-width: 0
+    input
+      flex: 1
+    button
+      background: #eef5fb
+      color: #387ba8
+      border: 1px solid #d6e5f0
+      border-radius: 4px
+      padding: 6px
+      cursor: pointer
+      font-size: 12px
+      flex-shrink: 0
+      min-height: 38px
+  .student-import-remove
+    border: 0
+    background: transparent
+    color: #94a4af
+    cursor: pointer
+    font-size: 22px
+    line-height: 1
+    padding: 5px
+    height: 38px
+  .student-import-status
+    height: 38px
+    display: flex
+    align-items: center
+    justify-content: center
+  .student-import-status-mark
+    display: grid
+    place-items: center
+    width: 24px
+    height: 24px
+    color: #24945c
+    svg
+      display: block
+      width: 24px
+      height: 24px
+      fill: none
+      stroke: currentColor
+      stroke-width: 2.6
+      stroke-linecap: round
+      stroke-linejoin: round
+    &.error, &.warning
+      border-radius: 50%
+      color: #b3554d
+      background: #fceae7
+      font-weight: 600
+    &.warning
+      color: #ae7b2e
+      background: #fff4df
+  .student-import-field-error
+    display: flex
+    flex-direction: column
+    gap: 4px
+    color: #b15b50
+    font-size: 12px
+    line-height: 1.6
+    margin-top: 6px
+    overflow-wrap: anywhere
+  .student-import-sr-only
+    position: absolute
+    width: 1px
+    height: 1px
+    overflow: hidden
+    clip-path: inset(50%)
+    white-space: nowrap
+  .student-import-footer
+    color: #8a9ba8
+    font-size: 12px
+    padding: 10px 20px
+    border-top: 1px solid #edf1f4
+  .student-import-submit-bar
+    flex-shrink: 0
+    margin: 0
+    > span
+      color: #7f919e
+      font-size: 13px
+  .student-import-stats
+    display: flex
+    gap: 12px
+  .student-import-stat
+    display: flex
+    align-items: baseline
+    gap: 10px
+    padding: 6px 12px
+    background: #f1f8f4
+    border: 1px solid #dcece2
+    border-radius: 8px
+    min-width: 120px
+    strong
+      color: #348359
+      font-size: 20px
+      font-weight: 500
+    span
+      font-size: 13px
+      color: #708c7c
+      white-space: nowrap
+    &.warning
+      background: #fff9ef
+      border-color: #f0e3cb
+      strong
+        color: #ac803b
+      span
+        color: #9d895f
+  .student-import-result-note
+    font-size: 13px
+    color: #80919f
+    margin: 0
+  .student-import-result .section__body
+    display: flex
+    align-items: center
+    gap: 16px
+    flex-wrap: wrap
+    padding: 10px 16px
+  .student-import-notice, .student-import-error
+    padding: 11px 13px
+    margin-top: 15px
+    border-radius: 6px
+    font-size: 13px
+    line-height: 1.6
+    overflow-wrap: anywhere
+  .student-import-notice
+    background: #eef6fd
+    color: #4a7c9c
+  .student-import-error
+    background: #fff2f0
+    color: #b06355
+  [hidden]
+    display: none !important
+  .student-import-dialog
+    width: 680px
+    max-width: calc(100vw - 32px)
+    max-height: 85vh
+    border: 1px solid #dbe5ec
+    border-radius: 10px
+    padding: 0
+    box-shadow: 0 20px 70px #18364c33
+    &::backdrop
+      background: #233a4e66
+  .student-import-dialog-head
+    display: flex
+    align-items: center
+    justify-content: space-between
+    padding: 17px 21px
+    border-bottom: 1px solid #e7edf2
+    h2
+      font-size: 18px
+      margin: 0
+    button
+      border: 0
+      background: none
+      color: #8d9fac
+      font-size: 24px
+      cursor: pointer
+  .student-import-dialog-body
+    padding: 20px
+    p
+      color: #7e919f
+      font-size: 13px
+      line-height: 1.7
+      margin: 0 0 15px
+    textarea
+      width: 100%
+      font-size: 13px
+      line-height: 1.8
+    .student-import-actions
+      justify-content: flex-end
+      margin-top: 18px
+  @media(max-width: 767px)
+    .section__body
+      padding: 12px
+    .section
+      margin-left: 0
+      margin-right: 0
+    .student-import-back
+      margin-bottom: 5px
+    .student-import-title h1
+      font-size: 20px
+      margin: 0
+    .student-import-badge, .student-import-title p, .student-import-steps, .student-import-toggle small
+      display: none
+    .student-import-toolbar, .student-import-actions
+      gap: 6px
+    .button
+      padding-left: 12px
+      padding-right: 12px
+      font-size: 12px
+    .student-import-options
+      margin-top: 8px
+      padding-top: 8px
+    .student-import-table
+      min-width: 0
+      display: block
+      thead
+        display: none
+      tbody
+        display: block
+      tr[data-student-row]
+        display: grid
+        grid-template-columns: repeat(4, minmax(0,1fr))
+        gap: 12px
+        padding: 14px
+        position: relative
+        border-top: 1px solid #e7edf2
+      td
+        display: block
+        border: 0
+        padding: 0
+        min-width: 0
+      td[data-label]
+        grid-column: span 2
+      td[data-label]:before
+        content: attr(data-label)
+        display: block
+        font-size: 12px
+        color: #8b9ba7
+        margin-bottom: 6px
+      td[data-label=QQ号], td[data-label=密码]
+        grid-column: span 4
+      .textbox
+        width: 100%
+        font-size: 13px
+      .student-import-index
+        grid-row: 1
+        grid-column: 1
+        text-align: left
+      .student-import-number
+        justify-content: start
+        &:before
+          content: '#'
+        display: flex
+        align-items: center
+        gap: 2px
+      .student-import-portrait
+        grid-row: 1
+        grid-column: 2
+      .student-import-avatar
+        margin: 0
+      .student-import-row-actions
+        grid-row: 1
+        grid-column: 4
+        justify-self: end
+      .student-import-status-cell
+        grid-row: 1
+        grid-column: 3
+        align-self: center
+        .student-import-field-error
+          grid-column: span 4
+      .student-import-remove
+        height: 40px
+    .student-import-submit-bar
+      align-items: stretch
+      gap: 8px
+      > span
+        width: 100%
+      .student-import-actions
+        flex: 1
+        display: grid
+        grid-template-columns: minmax(0,1fr) minmax(0,1fr)
+        [data-export]
+          grid-column: span 2
+          &:disabled
+            display: none
+        .button
+          min-height: 38px
+          white-space: nowrap
+    .student-import-stat
+      min-width: 112px
+      padding: 4px 10px
+    .student-import-result .section__body
+      padding: 8px 12px
+      gap: 6px
+    .student-import-result-note
+      font-size: 12px
+    .student-import-notice, .student-import-error
+      margin-top: 8px
+      padding: 7px 10px
+  @media(max-height: 650px)
+    gap: 8px
+    .section__body
+      padding: 10px 14px
+    .student-import-title h1
+      font-size: 19px
+      margin: 0
+    .student-import-title p, .student-import-steps, .student-import-badge, .student-import-toggle small
+      display: none
+    .student-import-back
+      margin: 0
+      white-space: nowrap
+    .student-import-heading .section__body
+      display: flex
+      align-items: center
+      gap: 16px
+    .student-import-title
+      flex: 1
+    .student-import-tools
+      display: flex
+      align-items: center
+      flex-wrap: wrap
+      gap: 8px 14px
+    .student-import-toolbar
+      flex: 1 1 450px
+    .student-import-options
+      margin: 0
+      padding: 0
+      border: 0
+      gap: 12px
+    .student-import-notice, .student-import-error
+      flex-basis: 100%
+      margin: 0
+    .student-import-result-note, .student-import-submit-bar > span
+      display: none
+    .student-import-footer
+      padding: 6px 14px

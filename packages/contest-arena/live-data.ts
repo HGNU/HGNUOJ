@@ -97,6 +97,7 @@ export function buildLiveData(
     const langObjects = [...knownLanguages].sort().map((id) => ({ id, name: languages[id]?.display || id }));
     const contest = { id: cid, name: tdoc.title, formal_name: tdoc.title, start_time: new Date(start).toISOString(),
         duration: relativeTime(end - start), scoreboard_type: 'pass-fail', penalty_time: '0:20:00.000',
+        main_scoreboard_group_id: 'participants',
         scoreboard_freeze_duration: relativeTime(lock === null ? 0 : end - lock),
         logo: [{ href: `contests/${cid}/images/logo.png`, mime: 'image/png', width: 512, height: 511 }] };
     const state = { started: before ? null : new Date(start).toISOString(),
