@@ -2,9 +2,9 @@
 {% import "components/problem.html" as problem with context %}
 {% set expanded = 0 %}
 <div data-fragment-id="training_detail">
-  {% if handler.request.query.uid and handler.request.query.uid != handler.user._id %}
+  {% if selectedUid != handler.user._id %}
   <blockquote class="typo note">
-    <p>{{ _('page.training_detail.see_other_user_detail').format(udict[handler.request.query.uid].uname) }}</p>
+    <p>{{ _('page.training_detail.see_other_user_detail').format(udict[selectedUid].name or udict[selectedUid].uname) }}</p>
   </blockquote>
   {% endif %}
   {%- for node in tdoc['dag'] -%}
@@ -65,7 +65,7 @@
           </div>
         {% endif %}
         <div class="section__body no-padding training__problems">
-          {% set should_compare = (handler.request.query.uid or handler.user._id) != handler.user._id and tsdoc["enroll"] %}
+          {% set should_compare = selectedUid != handler.user._id and tsdoc["enroll"] %}
           <table class="data-table">
             <colgroup>
               {% if handler.user.hasPriv(PRIV.PRIV_USER_PROFILE) %}

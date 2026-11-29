@@ -5,10 +5,12 @@ import { sortFiles } from '@hydrooj/utils/lib/utils';
 import {
     FileLimitExceededError, FileUploadError, ProblemNotFoundError, ValidationError,
 } from '../error';
-import { Tdoc, TrainingDoc } from '../interface';
+import { ProblemStatusDoc, Tdoc, TrainingDoc } from '../interface';
+import { getTrainingProgress } from '../lib/trainingProgress';
 import { PERM, PRIV, STATUS } from '../model/builtin';
 import * as oplog from '../model/oplog';
 import problem from '../model/problem';
+import record from '../model/record';
 import storage from '../model/storage';
 import system from '../model/system';
 import * as training from '../model/training';
@@ -103,13 +105,13 @@ class TrainingDetailHandler extends Handler {
         const tdoc = await training.get(domainId, tid);
         await this.ctx.parallel('training/get', tdoc, this);
         let enrollUsers: number[] = [];
-        let shouldCompare = false;
         const pids = training.getPids(tdoc.dag);
         if (this.user.hasPriv(PRIV.PRIV_USER_PROFILE) && this.ctx.setting.get('training.enrolled-users')) {
             enrollUsers = (await training.getMultiStatus(domainId, { docId: tid, uid: { $gt: 1 }, enroll: 1 })
-                .project({ uid: 1 }).limit(500).toArray()).map((x) => +x.uid);
-            shouldCompare = uid !== this.user._id;
-        } else uid = this.user._id;
+                .project({ uid: 1 }).toArray()).map((x) => x.uid);
+        }
+        if (uid !== this.user._id && !enrollUsers.includes(uid)) uid = this.user._id;
+        const shouldCompare = uid !== this.user._id;
         const canViewHidden = this.user.hasPerm(PERM.PERM_VIEW_PROBLEM_HIDDEN) || this.user._id;
         const [udoc, udict, pdict] = await Promise.all([
             user.getById(domainId, tdoc.owner),
@@ -118,9 +120,19 @@ class TrainingDetailHandler extends Handler {
         ]);
         const missing = pids.filter((pid) => !pdict[pid]?.docId);
         const exist = pids.filter((pid) => pdict[pid]?.docId);
-        const [psdict, selfPsdict] = await Promise.all([
+        const [psdict, selfPsdict, trainingProgress] = await Promise.all([
             problem.getListStatus(domainId, uid, exist),
             shouldCompare ? problem.getListStatus(domainId, this.user._id, exist) : {},
+            (async () => {
+                if (!enrollUsers.length) return [];
+                const accepted = exist.length ? await problem.getMultiStatus(domainId, {
+                    uid: { $in: enrollUsers }, docId: { $in: exist }, status: STATUS.STATUS_ACCEPTED,
+                }).project<Pick<ProblemStatusDoc, 'uid' | 'docId'>>({ _id: 0, uid: 1, docId: 1 }).toArray() : [];
+                return await getTrainingProgress(record.coll, record.collHistory.collectionName, {
+                    domainId, uids: enrollUsers, pids: exist,
+                    excludedContests: [record.RECORD_PRETEST, record.RECORD_GENERATE],
+                }, accepted);
+            })(),
         ]);
         const donePids = new Set<number>();
         const progPids = new Set<number>();
@@ -158,6 +170,7 @@ class TrainingDetailHandler extends Handler {
             ? await user.listGroup(domainId) : [];
         this.response.body = {
             tdoc, tsdoc, pids, pdict, psdict, ndict, nsdict, udoc, udict, selfPsdict, groups, missing,
+            trainingProgress, trainingProblemCount: exist.length, selectedUid: uid,
         };
         this.response.body.tdoc.description = this.response.body.tdoc.description
             .replace(/\(file:\/\//g, `(./${tdoc.docId}/file/`)

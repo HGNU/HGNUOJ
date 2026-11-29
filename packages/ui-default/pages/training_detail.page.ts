@@ -37,8 +37,10 @@ function searchUser() {
     const $item = $(e);
     const $username = $item.data('uname').toString().toLowerCase();
     const $displayName = $item.data('displayname')?.toString().toLowerCase();
+    const $name = $item.data('name')?.toString().toLowerCase();
     const $uid = $item.data('uid').toString();
-    $item.toggle((($displayName?.includes(val) || $username.includes(val)) && (group === 'all' || group.split(',').includes($uid))) || $uid === val);
+    const matchesText = $uid === val || $username.includes(val) || $name?.includes(val) || $displayName?.includes(val);
+    $item.toggle(!!matchesText && (group === 'all' || group.split(',').includes($uid)));
   });
 }
 
@@ -51,8 +53,8 @@ function selectUser(ev) {
 
 function handleChooseUser(ev) {
   ev.preventDefault();
-  $('.enroll_user_menu_item .active').removeClass('active');
-  $(ev.currentTarget).addClass('active');
+  $('.enroll_user_menu_item .active').removeClass('active').removeAttr('aria-current');
+  $(ev.currentTarget).addClass('active').attr('aria-current', 'true');
   pjax.request({ url: ev.currentTarget.href });
 }
 

@@ -1,10 +1,14 @@
 {% extends "layout/basic.html" %}
 {% block content %}
 <div class="row" data-sticky-parent>
-  {%- if Object.keys(udict).length -%}
-  <div class="medium-2 columns mobile--hide">
-    <div data-sticky="large"><div class="section side">
-      <ol class="menu">
+  {%- if trainingProgress.length -%}
+  <div class="medium-3 large-2 columns">
+    <div data-sticky="large"><div class="section side training-participants">
+      <div class="training-participants__header">
+        <h2>{{ _('Training Participants') }}</h2>
+        <p>{{ _('training.progress_order') }}</p>
+      </div>
+      <ul class="menu">
         <li class="menu__item nojs--hide">
           <form method="get" id="searchForm">
             <select name="group" class="select"{% if not groups.length %} style="display:none"{% endif %}>
@@ -16,28 +20,32 @@
             <input name="uid" type="text" class="search__input textbox" placeholder="{{ _('Select User') }}">
           </form>
         </li>
-        <ul class="enroll_user_menu">
-        {%- for uid, udoc in udict -%}
-        <li class="menu__item enroll_user_menu_item" data-uid="{{ uid }}" data-uname="{{ udoc.uname }}" {% if handler.user.hasPerm(perm.PERM_VIEW_USER_PRIVATE_INFO) and udoc.displayName %}data-displayname="{{ udoc.displayName }}"{% endif %}>
-          <a href="./{{ tdoc._id }}?uid={{ uid }}" class="menu__link{% if (handler.request.query.uid or handler.user._id) == uid %} active{% endif %}">
-            <span class="user-profile-link">
-              <img class="small user-profile-avatar v-center" loading="lazy" src="{{ avatarUrl(udoc.avatar|default('')) }}" width="20" height="20">
-              <span class="user-profile-name">
-                {% if udoc.name %}
-                  {{ udoc.name }}
-                {% else %}
-                  {{ udoc.uname }}
-                {% endif %}
-              </span>
+      </ul>
+      <ol class="menu enroll_user_menu">
+        {%- for progress in trainingProgress -%}
+        {% set uid = progress.uid %}
+        {% set participant = udict[uid] %}
+        <li class="menu__item enroll_user_menu_item" data-uid="{{ uid }}" data-uname="{{ participant.uname }}"
+            data-name="{{ participant.name or participant.uname }}"{% if handler.user.hasPerm(perm.PERM_VIEW_USER_PRIVATE_INFO) and participant.displayName %} data-displayname="{{ participant.displayName }}"{% endif %}>
+          <a href="{{ url('training_detail', tid=tdoc.docId, query={ uid: uid }) }}" class="menu__link{% if selectedUid == uid %} active{% endif %}"{% if selectedUid == uid %} aria-current="true"{% endif %}>
+            <span class="training-participant__identity">
+              <span class="training-participant__position">{{ loop.index }}</span>
+              <img class="small user-profile-avatar" alt="" loading="lazy" src="{{ avatarUrl(participant.avatar|default('')) }}" width="20" height="20">
+              <span class="training-participant__name" title="{{ participant.name or participant.uname }}">{{ participant.name or participant.uname }}</span>
+            </span>
+            <span class="training-participant__stats">
+              {% if progress.today %}
+                <span class="training-participant__gain" title="{{ _('Today') }} +{{ progress.today }}">(+{{ progress.today }})</span>
+              {% endif %}
+              <strong title="{{ _('Completed') }} {{ progress.completed }}/{{ trainingProblemCount }}">{{ progress.completed }}/{{ trainingProblemCount }}</strong>
             </span>
           </a>
         </li>
         {%- endfor -%}
-        </ul>
       </ol>
     </div></div>
   </div>
-  <div class="medium-7 columns">
+  <div class="medium-6 large-7 columns">
   {%- else -%}
   <div class="medium-9 columns">
   {%- endif -%}
