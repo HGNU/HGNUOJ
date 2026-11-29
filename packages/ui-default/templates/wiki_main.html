@@ -7,7 +7,7 @@
     <h3>{{ group.name }}</h3>
     <ul>
       {% for entry in group.articles %}
-        <li><a href="{{ url('wiki_article', slug=entry.slug) }}"{% if article and entry.slug == article.slug %} aria-current="page"{% endif %}>{{ entry.title }}</a></li>
+        <li><a href="{{ url('wiki_article', slug=entry.slug) }}"{% if article and entry.slug == article.slug %} aria-current="page"{% endif %} title="{{ entry.title }}">{{ entry.title }}</a></li>
       {% endfor %}
     </ul>
   {% endfor %}
@@ -20,17 +20,24 @@
 {% endmacro %}
 
 {% macro section_navigation() %}
-<nav class="algo-wiki__links algo-wiki__anchors" aria-label="本页目录">
+<nav class="algo-wiki__links algo-wiki__anchors" aria-label="本页目录" data-wiki-toc-list>
   {% if article.headings.length %}
     <ul>
       {% for heading in article.headings %}
-        <li{% if heading.level > 2 %} class="algo-wiki__subheading"{% endif %}><a href="{{ heading.href }}">{{ heading.title }}</a></li>
+        <li{% if heading.level > 2 %} class="algo-wiki__subheading"{% endif %}><a href="{{ heading.href }}" data-wiki-toc-link title="{{ heading.title }}">{{ heading.title }}</a></li>
       {% endfor %}
     </ul>
   {% else %}
     <p class="algo-wiki__rail-empty">当前文章暂无二级标题目录。</p>
   {% endif %}
 </nav>
+{% endmacro %}
+
+{% macro section_shortcuts() %}
+<div class="algo-wiki__rail-shortcuts">
+  <a class="algo-wiki__rail-shortcut" href="#wiki-doc-top" data-wiki-jump="top">回到顶部</a>
+  <a class="algo-wiki__rail-shortcut" href="#wiki-doc-bottom" data-wiki-jump="bottom">到正文底部</a>
+</div>
 {% endmacro %}
 
 {% macro alias_tags(aliases) %}
@@ -87,19 +94,23 @@
 
   <div class="algo-wiki__grid{% if article %} algo-wiki__grid--article{% endif %}">
     <aside class="algo-wiki__rail algo-wiki__rail--left">
-      <h2>文章目录</h2>
+      <div class="algo-wiki__rail-head">
+        <h2 class="algo-wiki__rail-title">文章目录</h2>
+        <span class="algo-wiki__rail-count">{{ totalArticles|default(0) if categories.length else 0 }} 篇</span>
+      </div>
       {{ article_navigation() }}
     </aside>
 
     <div class="algo-wiki__mobile">
       <details>
-        <summary>文章目录</summary>
+        <summary>文章目录 <span class="algo-wiki__rail-count">{{ totalArticles|default(0) if categories.length else 0 }} 篇</span></summary>
         {{ article_navigation() }}
       </details>
       {% if article %}
         <details>
-          <summary>本页目录</summary>
+          <summary>本页目录 <span class="algo-wiki__rail-count">{{ article.headings.length }} 节</span></summary>
           {{ section_navigation() }}
+          {{ section_shortcuts() }}
         </details>
       {% endif %}
     </div>
@@ -132,6 +143,7 @@
       </section>
     {% elif article %}
       <article class="section algo-wiki__reader">
+        <span id="wiki-doc-top" class="algo-wiki__anchor-marker" aria-hidden="true"></span>
         <header class="algo-wiki__article-header">
           <div class="algo-wiki__meta">
             <span class="algo-wiki__eyebrow">{{ article.category }}</span>
@@ -148,7 +160,7 @@
           <p class="algo-wiki__intro">{{ article.summary }}</p>
           {{ alias_tags(article.aliases) }}
         </header>
-        <div class="typo richmedia algo-wiki__content">{{ article.html|safe }}</div>
+        <div class="typo richmedia algo-wiki__content">{{ article.html|safe }}<span id="wiki-doc-bottom" class="algo-wiki__anchor-marker" aria-hidden="true"></span></div>
         {% if prevArticle or nextArticle %}
           <nav class="algo-wiki__pager" aria-label="上下篇导航">
             {% if prevArticle %}
@@ -169,8 +181,12 @@
         {% endif %}
       </article>
       <aside class="algo-wiki__rail algo-wiki__rail--right">
-        <h2>本页目录</h2>
+        <div class="algo-wiki__rail-head">
+          <h2 class="algo-wiki__rail-title">本页目录</h2>
+          <span class="algo-wiki__rail-count">{{ article.headings.length }} 节</span>
+        </div>
         {{ section_navigation() }}
+        {{ section_shortcuts() }}
       </aside>
     {% elif query %}
       <section class="section algo-wiki__reader">
@@ -207,4 +223,129 @@
     {% endif %}
   </div>
 </div>
+{% if article %}
+<script>
+(function () {
+  var content = document.querySelector('.algo-wiki__content');
+  var links = Array.prototype.slice.call(document.querySelectorAll('[data-wiki-toc-link]'));
+  if (!content) return;
+
+  function navOffset() {
+    var nav = document.querySelector('.nav');
+    return (nav && getComputedStyle(nav).position === 'fixed' ? nav.getBoundingClientRect().height : 0) + 16;
+  }
+
+  function decodeHash(href) {
+    if (!href || href.charAt(0) !== '#') return '';
+    var raw = href.slice(1);
+    try { return decodeURIComponent(raw); } catch (e) { return raw; }
+  }
+
+  function findTarget(id) {
+    return id ? document.getElementById(id) : null;
+  }
+
+  function scrollToTarget(target, isTop, pushHash) {
+    if (!target) return;
+    var details = document.querySelectorAll('.algo-wiki__mobile details[open]');
+    for (var i = 0; i < details.length; i++) details[i].open = false;
+    var y = isTop ? 0 : Math.max(0, window.scrollY + target.getBoundingClientRect().top - navOffset());
+    window.scrollTo({ top: y, behavior: 'auto' });
+    if (pushHash && target.id && target.id !== 'wiki-doc-top' && target.id !== 'wiki-doc-bottom') {
+      var hash = '#' + encodeURIComponent(target.id);
+      if (location.hash !== hash && history && history.pushState) {
+        history.pushState(history.state, '', hash);
+      }
+    }
+  }
+
+  var jumpLinks = document.querySelectorAll('[data-wiki-jump]');
+  for (var i = 0; i < jumpLinks.length; i++) {
+    jumpLinks[i].addEventListener('click', function (e) {
+      e.preventDefault();
+      var kind = this.getAttribute('data-wiki-jump');
+      var target = document.getElementById(kind === 'top' ? 'wiki-doc-top' : 'wiki-doc-bottom');
+      scrollToTarget(target, kind === 'top', false);
+    });
+  }
+
+  var items = [];
+  var byId = {};
+  for (var j = 0; j < links.length; j++) {
+    var link = links[j];
+    var id = decodeHash(link.getAttribute('href'));
+    var heading = findTarget(id);
+    if (!heading) continue;
+    if (!byId[id]) {
+      byId[id] = { heading: heading, links: [] };
+      items.push(byId[id]);
+    }
+    byId[id].links.push(link);
+    link.addEventListener('click', function (e) {
+      if (e.button || e.ctrlKey || e.metaKey || e.shiftKey || e.altKey) return;
+      var targetId = decodeHash(this.getAttribute('href'));
+      var el = findTarget(targetId);
+      if (!el) return;
+      e.preventDefault();
+      scrollToTarget(el, false, true);
+    });
+  }
+
+  if (!items.length) return;
+  var active = -1;
+  var frame = 0;
+
+  function syncScroll() {
+    frame = 0;
+    var top = navOffset();
+    var current = 0;
+    for (var k = 0; k < items.length; k++) {
+      if (items[k].heading.getBoundingClientRect().top <= top + 12) current = k;
+      else break;
+    }
+    if (active === current) return;
+    if (items[active]) {
+      for (var a = 0; a < items[active].links.length; a++) {
+        items[active].links[a].removeAttribute('aria-current');
+      }
+    }
+    active = current;
+    for (var b = 0; b < items[current].links.length; b++) {
+      items[current].links[b].setAttribute('aria-current', 'location');
+    }
+    var containers = document.querySelectorAll('[data-wiki-toc-list]');
+    for (var c = 0; c < containers.length; c++) {
+      var list = containers[c];
+      if (!list.clientHeight) continue;
+      var cur = list.querySelector('[aria-current="location"]');
+      if (!cur) continue;
+      var box = cur.getBoundingClientRect();
+      var vp = list.getBoundingClientRect();
+      if (box.top < vp.top || box.bottom > vp.bottom) {
+        list.scrollTop += box.top - vp.top - list.clientHeight / 3;
+      }
+    }
+  }
+
+  function schedule() {
+    if (!frame) frame = requestAnimationFrame(syncScroll);
+  }
+
+  window.addEventListener('scroll', schedule, { passive: true });
+  window.addEventListener('resize', schedule);
+  schedule();
+
+  // Keep the active article highlighted and scrolled into view inside the left catalog card.
+  var leftList = document.querySelector('.algo-wiki__rail--left .algo-wiki__links');
+  var activeArticle = leftList && leftList.querySelector('[aria-current="page"]');
+  if (leftList && activeArticle && leftList.clientHeight) {
+    var ab = activeArticle.getBoundingClientRect();
+    var lb = leftList.getBoundingClientRect();
+    if (ab.top < lb.top || ab.bottom > lb.bottom) {
+      leftList.scrollTop += ab.top - lb.top - leftList.clientHeight / 3;
+    }
+  }
+})();
+</script>
+{% endif %}
 {% endblock %}

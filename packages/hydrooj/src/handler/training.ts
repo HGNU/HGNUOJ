@@ -320,10 +320,13 @@ export class TrainingFileDownloadHandler extends Handler {
 }
 
 export async function apply(ctx) {
-    ctx.Route('training_main', '/training', TrainingMainHandler, PERM.PERM_VIEW_TRAINING);
-    ctx.Route('training_create', '/training/create', TrainingEditHandler);
-    ctx.Route('training_detail', '/training/:tid', TrainingDetailHandler, PERM.PERM_VIEW_TRAINING);
-    ctx.Route('training_edit', '/training/:tid/edit', TrainingEditHandler);
-    ctx.Route('training_files', '/training/:tid/file', TrainingFilesHandler, PERM.PERM_VIEW_TRAINING);
-    ctx.Route('training_file_download', '/training/:tid/file/:filename', TrainingFileDownloadHandler, PERM.PERM_VIEW_TRAINING);
+    ctx.Route('training_main', '/training', TrainingMainHandler, PRIV.PRIV_USER_PROFILE, PERM.PERM_VIEW_TRAINING);
+    ctx.Route('training_create', '/training/create', TrainingEditHandler, PRIV.PRIV_USER_PROFILE);
+    ctx.Route('training_detail', '/training/:tid', TrainingDetailHandler, PRIV.PRIV_USER_PROFILE, PERM.PERM_VIEW_TRAINING);
+    ctx.Route('training_edit', '/training/:tid/edit', TrainingEditHandler, PRIV.PRIV_USER_PROFILE);
+    ctx.Route('training_files', '/training/:tid/file', TrainingFilesHandler, PRIV.PRIV_USER_PROFILE, PERM.PERM_VIEW_TRAINING);
+    ctx.Route(
+        'training_file_download', '/training/:tid/file/:filename', TrainingFileDownloadHandler,
+        PRIV.PRIV_USER_PROFILE, PERM.PERM_VIEW_TRAINING,
+    );
 }

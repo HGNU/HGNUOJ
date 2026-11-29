@@ -465,3 +465,25 @@ test('delete route precedes article fallback and enforces permissions, CSRF, and
   const dirDoc = await db.collection<{ _id: string, entries: { slug: string }[] }>('wiki.directory').findOne({ _id: domainId });
   assert.equal(dirDoc?.entries.some(({ slug }) => slug === 'to-delete'), false);
 });
+
+test('wiki index and article pages reject guest users and render discussion-toc style navigation for signed-in readers', async () => {
+  const domainId = 'wiki-auth-and-toc';
+  await handler(wiki.WikiCreateHandler, { domainId, body: data }).post();
+
+  for (const guestOptions of [{ uid: 0, privileged: true }, { uid: 42, privileged: false }] as const) {
+    await assert.rejects(handler(wiki.WikiIndexHandler, { domainId, ...guestOptions }).get(), { name: 'PrivilegeError' });
+    await assert.rejects(handler(wiki.WikiArticleHandler, { domainId, slug: data.slug, ...guestOptions }).get(), { name: 'PrivilegeError' });
+  }
+
+  const indexReader = handler(wiki.WikiIndexHandler, { domainId, permissions: PERM.PERM_DEFAULT });
+  const articleReader = handler(wiki.WikiArticleHandler, { domainId, slug: data.slug, permissions: PERM.PERM_DEFAULT });
+  await Promise.all([indexReader.get(), articleReader.get()]);
+
+  const indexHtml = renderWikiTemplate('wiki_main', indexReader.response.body);
+  assert.match(indexHtml, /\d+\s*篇/);
+
+  const articleHtml = renderWikiTemplate('wiki_main', articleReader.response.body);
+  assert.match(articleHtml, /1\s*节/);
+  assert.match(articleHtml, /回到顶部/);
+  assert.match(articleHtml, /到正文底部/);
+});

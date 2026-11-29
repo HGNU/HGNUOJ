@@ -92,7 +92,9 @@ export class HomeHandler extends Handler {
     }
 
     async getTraining(domainId: string, limit = 10) {
-        if (!this.user.hasPerm(PERM.PERM_VIEW_TRAINING)) return [[], {}];
+        if (!(this.user._id > 0) || !this.user.hasPriv(PRIV.PRIV_USER_PROFILE) || !this.user.hasPerm(PERM.PERM_VIEW_TRAINING)) {
+            return [[], {}];
+        }
         const tdocs = await training.getMulti(domainId)
             .sort({ pin: -1, _id: 1 }).limit(limit).toArray();
         const tsdict = await training.getListStatus(
