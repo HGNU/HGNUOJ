@@ -14246,6 +14246,7 @@ __metadata:
     csv-stringify: "npm:^6.9.0"
     emoji-regex: "npm:^11.0.0"
     emojis-list: "npm:2.1.0"
+    exceljs: "npm:4.4.0"
     fs-extra: "npm:^11.4.1"
     js-yaml: "npm:^5.5.0"
     koa-proxies: "npm:^0.12.6"

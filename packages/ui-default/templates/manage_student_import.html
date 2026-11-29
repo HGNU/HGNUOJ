@@ -1,27 +1,25 @@
-{% import "components/user.html" as user %}
-{% extends "manage_base.html" %}
-{% block manage_content %}
-<div class="section">
-  <div class="section__header">
-    <h1 class="section__title" data-heading>学生导入</h1>
+{% extends "layout/basic.html" %}
+{% block content %}
+<div class="row student-import-layout"><div class="columns">
+<div id="student-import" data-csrf="{{ studentImportCsrf }}">
+  <div class="section student-import-heading"><div class="section__body">
+    <a class="student-import-back" href="{{ url('manage_dashboard') }}">← 返回控制面板</a>
+    <div class="student-import-title"><div><h1 data-heading>批量导入学生用户</h1><p>填写学生信息，预览确认后创建账号。</p></div><span class="student-import-badge"><span class="icon icon-user"></span> 学生账号</span></div>
+    <ol class="student-import-steps" aria-label="导入步骤"><li class="active" data-step="input"><b>1</b> 录入信息</li><li data-step="preview"><b>2</b> 预览校验</li><li data-step="done"><b>3</b> 完成导入</li></ol>
+  </div></div>
+  {{ noscript_note.render() }}
+  <div class="section student-import-sheet">
+    <div class="section__body student-import-tools">
+      <div class="student-import-toolbar"><div class="student-import-actions"><button type="button" class="button rounded primary" data-add-row><span class="icon icon-add"></span> 添加学生</button><button type="button" class="button rounded" data-upload><span class="icon icon-upload"></span> Excel / 文件导入</button><button type="button" class="button rounded" data-paste>批量粘贴</button></div><a class="student-import-link" href="?template=1" data-no-instant download><span class="icon icon-download"></span> 下载 Excel 模板</a><input type="file" accept=".xlsx,.csv,.tsv,.txt" data-file hidden></div>
+      <div class="student-import-options"><label class="student-import-toggle"><input type="checkbox" data-random-password checked><span class="student-import-switch" aria-hidden="true"></span><span>随机密码<small>空密码自动生成 8 位小写字母和数字</small></span></label><button type="button" class="student-import-link" data-show-password>显示密码</button></div>
+      <div class="student-import-notice" role="status" data-notice hidden></div><div class="student-import-error" role="alert" data-error hidden></div>
+    </div>
+    <div class="student-import-scroll" role="region" aria-label="学生信息表格" tabindex="0"><table class="student-import-table"><thead><tr><th scope="col">序号</th><th scope="col">头像</th><th scope="col">姓名</th><th scope="col">班级</th><th scope="col">学号</th><th scope="col">用户名</th><th scope="col">QQ号</th><th scope="col">密码 <small>选填</small></th><th scope="col"><span class="student-import-sr-only">删除</span></th><th scope="col">校验</th></tr></thead><tbody data-rows></tbody></table></div>
+    <div class="section__body student-import-footer"><button type="button" class="student-import-link" data-add-more>＋ 继续添加</button><span data-row-count>0 名学生</span></div>
   </div>
-  <div class="section__body">
-    <p>输入学生信息，格式例如：123@abc.com,abc,123456,张三,计科2001,2020310000000，信息用英文逗号隔开，每个学生占一行</p>
-  </div>
+  <div class="section student-import-result" data-result hidden><div class="section__body"><div class="student-import-stats" data-stats></div><p class="student-import-result-note" data-result-note></p></div></div>
+  <div class="student-import-submit-bar"><span data-submit-hint>先预览校验，确认账号信息。</span><div class="student-import-actions"><button type="button" class="button rounded" data-export disabled><span class="icon icon-download"></span> 下载已创建账号</button><button type="button" class="button rounded" data-preview>预览校验</button><button type="button" class="button primary rounded" data-import disabled>确认导入</button></div></div>
+  <dialog class="student-import-dialog" data-paste-dialog aria-labelledby="student-paste-title"><div class="student-import-dialog-head"><h2 id="student-paste-title">批量粘贴学生信息</h2><button type="button" aria-label="关闭" data-close-paste>×</button></div><div class="student-import-dialog-body"><p>每行一名学生，依次为：姓名、用户名、密码、班级、学号、QQ号。可用英文逗号分隔，或直接从 Excel 复制六列。</p><textarea class="textbox" data-paste-text rows="8" spellcheck="false" placeholder="张三,student01,,软工2601,2026310000001,123456789"></textarea><div class="student-import-error" role="alert" data-paste-error hidden></div><div class="student-import-actions"><button type="button" class="button rounded" data-close-paste>取消</button><button type="button" class="button rounded primary" data-apply-paste>填入输入框</button></div></div></dialog>
 </div>
-<div class="section">
-  <div class="section__body">
-    {{ noscript_note.render() }}
-    <p name="messages"></p>
-    {{ form.form_textarea({
-        columns:null,
-        name:'students',
-        nospellcheck: true
-        }) }}
-    <div class="row"><div class="column">
-      <button name="preview" class="rounded primary button">{{ _('Preview') }}</button>
-      <button name="submit" class="rounded button">{{ _('Submit') }}</button>
-    </div></div>
-  </div>
-</div>
+</div></div>
 {% endblock %}
