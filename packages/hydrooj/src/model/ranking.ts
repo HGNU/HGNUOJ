@@ -41,10 +41,27 @@ interface BoardResult<T> {
 }
 
 const MEMBER = { uid: { $gt: 1 }, join: true } as const;
-// Cohort rankings use formal class names; profiles may also contain school/organization names.
-// MongoDB PCRE uses \z for strict end of input.
-const CLASS_COHORT = '^[\u4E00-\u9FA5]{2,4}([12][0-9])[0-9]{2}\\z';
+// Cohort rankings use formal class names (2-4 Chinese chars + 2-digit year + class 01-19).
+// MongoDB PCRE uses \z for strict end of input; anything else goes into 'unknown' (其他).
+const CLASS_COHORT = '^[\u4E00-\u9FA5]{2,4}([12][0-9])(0[1-9]|1[0-9])\\z';
 const STALE_AFTER_MS = 36 * 60 * 60 * 1000; // Daily refresh plus time for jobs to finish.
+
+function withActiveAccount(db: RankingDb, includeUname = false): Document[] {
+    return [
+        {
+            $lookup: {
+                from: db.collection('user').collectionName,
+                let: { uid: '$uid' },
+                pipeline: [
+                    { $match: { $expr: { $eq: ['$_id', '$$uid'] }, priv: { $bitsAllSet: PRIV.PRIV_USER_PROFILE } } },
+                    { $project: includeUname ? { _id: 0, uname: 1 } : { _id: 1 } },
+                ],
+                as: 'account',
+            },
+        },
+        { $match: { 'account.0': { $exists: true } } },
+    ];
+}
 
 function withCohort(db: RankingDb): Document[] {
     // MongoDB 5.0 can still use FCV 4.4; keep equality lookups separate from pipeline lookups.
@@ -94,6 +111,7 @@ function paging(page: number, pageSize: number): Document[] {
 export async function getGradeOptions(db: RankingDb, domainId: string) {
     const rows = await db.collection('domain.user').aggregate<{ _id: string }>([
         { $match: { domainId, ...MEMBER } },
+        ...withActiveAccount(db),
         ...withCohort(db),
         { $match: { cohort: { $ne: 'unknown' } } },
         { $group: { _id: '$cohort' } },
@@ -103,11 +121,12 @@ export async function getGradeOptions(db: RankingDb, domainId: string) {
 }
 
 export async function getGradeRpRanking(db: RankingDb, domainId: string, grade: string, page: number, pageSize: number, viewerUid?: number) {
-    const sort = { rp: -1, uid: 1 };
+    const sort = { rpSort: -1, uid: 1 };
     const [result] = await db.collection('domain.user').aggregate<BoardResult<{ uid: number }>>([
-        { $match: { domainId, ...MEMBER, rp: { $gt: 0 } } },
+        { $match: { domainId, ...MEMBER } },
         ...gradeFilter(db, grade),
-        { $project: { _id: 0, uid: 1, rp: 1 } },
+        ...withActiveAccount(db),
+        { $project: { _id: 0, uid: 1, rpSort: { $ifNull: ['$rp', 0] } } },
         {
             $facet: {
                 rows: [{ $sort: sort }, ...paging(page, pageSize), { $project: { uid: 1 } }],
@@ -161,18 +180,7 @@ export async function getExternalRanking(
     }>([
         { $match: { domainId, ...MEMBER } },
         ...gradeFilter(db, grade),
-        {
-            $lookup: {
-                from: db.collection('user').collectionName,
-                let: { uid: '$uid' },
-                pipeline: [
-                    { $match: { $expr: { $eq: ['$_id', '$$uid'] }, priv: { $bitsAllSet: PRIV.PRIV_USER_PROFILE } } },
-                    { $project: { _id: 0, uname: 1 } },
-                ],
-                as: 'account',
-            },
-        },
-        { $match: { 'account.0': { $exists: true } } },
+        ...withActiveAccount(db, true),
         {
             $lookup: {
                 from: db.collection('external.oj.binding').collectionName,
@@ -354,18 +362,7 @@ export async function getDailyExternalRanking(
         { $match: { domainId, ...MEMBER } },
         ...(options.uids ? [{ $match: { uid: { $in: options.uids } } }] : []),
         ...gradeFilter(db, grade),
-        {
-            $lookup: {
-                from: db.collection('user').collectionName,
-                let: { uid: '$uid' },
-                pipeline: [
-                    { $match: { $expr: { $eq: ['$_id', '$$uid'] }, priv: { $bitsAllSet: PRIV.PRIV_USER_PROFILE } } },
-                    { $project: { _id: 1 } },
-                ],
-                as: 'account',
-            },
-        },
-        { $match: { 'account.0': { $exists: true } } },
+        ...withActiveAccount(db),
         {
             $lookup: {
                 from: db.collection('external.oj.binding').collectionName,

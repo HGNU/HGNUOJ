@@ -12,7 +12,7 @@ import {
     UserNotFoundError, ValidationError, VerifyPasswordError,
 } from '../error';
 import { DomainDoc, Setting } from '../interface';
-import avatar, { validate } from '../lib/avatar';
+import avatar, { isDefaultAvatar, qqFromValue, validate } from '../lib/avatar';
 import * as mail from '../lib/mail';
 import { verifyTFA } from '../lib/verifyTFA';
 import BlackListModel from '../model/blacklist';
@@ -447,6 +447,10 @@ class HomeSettingsHandler extends Handler {
             if (val !== undefined) $set[key] = val;
         }
         for (const key in booleanKeys) if (!args[key]) $set[key] = false;
+        if (args.category === 'account' && $set['qq'] !== undefined) {
+            const qq = qqFromValue($set['qq']);
+            if (qq && isDefaultAvatar(this.user.avatar)) $set['avatar'] = `qq:${qq}`;
+        }
         if (Object.keys($set).length) await setter($set);
         if (args.viewLang && args.viewLang !== this.session.viewLang) this.session.viewLang = '';
         this.back();

@@ -43,13 +43,8 @@ class DomainRankHandler extends Handler {
         const now = new Date();
         const round = externalSyncRound(now);
         const main = await (externalSort === 'rp'
-            ? grade === 'all'
-                ? this.paginate(
-                    domain.getMultiUserInDomain(domainId, { uid: { $gt: 1 }, rp: { $gt: 0 }, join: true }).sort({ rp: -1 }),
-                    page, 'ranking',
-                ).then(([rows, pages, count]) => ({ rows, pages, count, viewerRank: this.user.rank }))
-                : getGradeRpRanking(db, domainId, grade, page, pageSize, viewerUid)
-                    .then((result) => ({ ...result, pages: Math.ceil(result.count / pageSize) }))
+            ? getGradeRpRanking(db, domainId, grade, page, pageSize, viewerUid)
+                .then((result) => ({ ...result, pages: Math.ceil(result.count / pageSize) }))
             : externalSort === 'daily'
                 ? getDailyExternalRanking(db, domainId, grade, page, pageSize, round, { scope: externalScope })
                     .then((result) => ({ ...result, pages: Math.ceil(result.count / pageSize), viewerRank: undefined }))

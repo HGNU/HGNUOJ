@@ -1,5 +1,5 @@
 import { Types } from '@hydrooj/framework/validator';
-import { md5 } from '../utils';
+import { md5 } from '@hydrooj/utils/lib/utils';
 
 type AvatarProvider = (src: string, size: number) => string;
 
@@ -24,6 +24,13 @@ function avatar(src: string, size = 64, fallback = '') {
     return providers[provider](str, size);
 }
 
+export function qqFromValue(value: unknown): string {
+    if (typeof value !== 'string') return '';
+    const raw = value.trim();
+    const match = /^([1-9]\d{4,12})(?:@qq\.com)?$/i.exec(raw);
+    return match ? match[1] : '';
+}
+
 export function validate(input: string) {
     if (!input) return true;
     if (input.startsWith('url:')) return true;
@@ -31,6 +38,11 @@ export function validate(input: string) {
     if (input.startsWith('qq:')) return /^[1-9]\d{4,}$/.test(input.substring(3));
     if (input.startsWith('gravatar:')) return Types.Email[1](input.substring(9));
     return false;
+}
+
+export function isDefaultAvatar(value: unknown): boolean {
+    if (typeof value !== 'string' || !value.trim()) return true;
+    return value.startsWith('gravatar:') || !validate(value);
 }
 
 export default avatar;
