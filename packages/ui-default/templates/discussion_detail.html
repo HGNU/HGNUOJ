@@ -1,4 +1,5 @@
 {% extends "layout/basic.html" %}
+{% set pageTitle = ddoc.title + ' - ' + handler.renderTitle(page_name) %}
 {% import "components/comments_discussion.html" as comments with context %}
 {% block ogp %}
 {{ super() }}
