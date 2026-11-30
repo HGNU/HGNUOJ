@@ -1,8 +1,30 @@
 {% set page_name = "homepage" %}
 {% extends "layout/basic.html" %}
+{% set isHgnuojHome = model.system.get('server.url') == 'https://www.hgnu.org/' and handler.domain._id == 'system' and handler.context.originalPath == '/' %}
+{% if isHgnuojHome %}
+  {% set canonicalUrl = 'https://www.hgnu.org/' %}
+  {% set pageTitle = 'HGNUOJ - 黄冈师范学院OJ（程序设计在线评测系统）' %}
+  {% set homeDescription = 'HGNUOJ 是黄冈师范学院的程序设计在线评测平台。你可以在题库练习算法、提交代码并查看评测结果，也可以浏览程序设计竞赛、比赛相册和学校 ACM 实验室介绍。' %}
+{% endif %}
 {% import "components/contest.html" as contest with context %}
 {% import "components/problem.html" as problem with context %}
 {% import "components/user.html" as user with context %}
+{% block ogp %}
+{% if isHgnuojHome %}
+  <meta name="description" content="{{ homeDescription }}">
+  <meta property="og:title" content="{{ pageTitle }}">
+  <meta property="og:description" content="{{ homeDescription }}">
+  <script type="application/ld+json">
+    {
+      "@context": "https://schema.org",
+      "@type": "WebSite",
+      "url": "https://www.hgnu.org/",
+      "name": "HGNUOJ",
+      "alternateName": ["黄冈师范学院OJ", "黄冈师范学院程序设计在线评测系统"]
+    }
+  </script>
+{% endif %}
+{% endblock %}
 {% block content %}
 <div class="row">
   {% for column in contents %}

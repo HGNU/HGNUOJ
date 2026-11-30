@@ -93,6 +93,18 @@ export async function apply(ctx: Context) {
     if (process.env.HYDRO_CLI) return;
     await ctx.inject(['server', 'oauth', 'setting'], (childContext) => {
         const { server, on, oauth } = childContext;
+        server.addServerLayer('hgnuoj-canonical-host', async (c, next) => {
+            if (system.get('server.url') === 'https://www.hgnu.org/' && ['GET', 'HEAD'].includes(c.method)) {
+                const host = c.get('Host').toLowerCase().replace(/:(80|443)$/, '');
+                const httpAlias = host === 'www.hgnu.org' && c.get('X-Forwarded-Proto') === 'http';
+                if (host === 'hgnu.org' || httpAlias) {
+                    c.set('Location', `https://www.hgnu.org${c.originalUrl}`);
+                    c.status = 301;
+                    return;
+                }
+            }
+            await next();
+        });
         server.addHandlerLayer('init', async (c, next) => {
             const init = Date.now();
             try {

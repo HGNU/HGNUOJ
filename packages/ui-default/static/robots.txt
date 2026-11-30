@@ -21,3 +21,5 @@ Disallow: /p/*/file/
 Disallow: /d/*/p/*/file/
 Disallow: /oauth/
 Disallow: /d/*/oauth/
+
+Sitemap: https://www.hgnu.org/sitemap.xml
