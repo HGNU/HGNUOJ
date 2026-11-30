@@ -6,7 +6,7 @@ import {
     Authenticator, BaseUserDict, FileInfo, GDoc,
     OwnerInfo, Udict, Udoc, VUdoc,
 } from '../interface';
-import avatar from '../lib/avatar';
+import avatar, { qqFromValue } from '../lib/avatar';
 import pwhash from '../lib/hash.hydro';
 import bus from '../service/bus';
 import db from '../service/db';
@@ -340,6 +340,7 @@ class UserModel {
             autoAlloc = true;
         }
         const salt = randomstring();
+        const qq = qqFromValue(mail);
         while (true) {
             try {
                 // eslint-disable-next-line no-await-in-loop
@@ -358,7 +359,7 @@ class UserModel {
                     loginat: new Date(),
                     loginip: regip,
                     priv,
-                    avatar: `gravatar:${mail}`,
+                    avatar: qq ? `qq:${qq}` : `gravatar:${mail}`,
                 });
                 // eslint-disable-next-line no-await-in-loop
                 await domain.collUser.updateOne(

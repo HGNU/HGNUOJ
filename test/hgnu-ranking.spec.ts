@@ -6,6 +6,7 @@ import { MongoMemoryServer } from 'mongodb-memory-server';
 import { after, before, test } from 'node:test';
 import nunjucks from 'nunjucks';
 import { PRIV, STATUS } from '@hydrooj/common';
+import { isDefaultAvatar, qqFromValue } from '../packages/hydrooj/src/lib/avatar';
 import {
     EXTERNAL_RANKING_PLATFORMS, getDailyExternalRanking, getExternalRanking, getGradeOptions, getGradeRpRanking,
 } from '../packages/hydrooj/src/model/ranking';
@@ -123,11 +124,15 @@ test('official cohorts are discovered within the domain and RP is ranked before 
     assert.equal(second.viewerRank, 3);
 
     const unknown = await getGradeRpRanking(rankingDb, 'local', 'unknown', 1, 10, 3);
-    assert.deepEqual(unknown.rows.map(({ uid }) => uid), [12, 13, 10]);
+    assert.deepEqual(unknown.rows.map(({ uid }) => uid), [12, 10]);
     assert.equal(unknown.viewerRank, undefined);
     assert.deepEqual(await getGradeRpRanking(rankingDb, 'local', '24', 1, 2), {
-        rows: [], count: 0, viewerRank: undefined,
+        rows: [{ uid: 11, rank: 1 }], count: 1, viewerRank: undefined,
     });
+    const allRp = await getGradeRpRanking(rankingDb, 'local', 'all', 1, 20, 11);
+    assert.equal(allRp.count, 11);
+    assert.deepEqual(allRp.rows.map(({ uid }) => uid), [2, 3, 4, 5, 6, 7, 12, 14, 15, 10, 11]);
+    assert.equal(allRp.viewerRank, 11);
 });
 
 test('synced scope ranks only users with known counts, including zero', async () => {
@@ -406,4 +411,37 @@ test('daily practice combines yesterday’s Beijing first ACs with external natu
     assert.deepEqual(synced.rows.map(({ uid, total }) => [uid, total]), [[5001, 7], [5000, 3]]);
     const nextDay = await getDailyExternalRanking(rankingDb, domainId, '24', 1, 10, new Date(+round + 86_400_000), { uids: [5000] });
     assert.equal(nextDay.rows[0].total, 2);
+});
+
+test('strict cohort matching classifies malformed class names into unknown and avatar helpers identify QQ defaults', async () => {
+    const domainId = 'cohort-strict';
+    const cases = [
+        { uid: 6001, cls: '计科2026' },
+        { uid: 6002, cls: '软工2023' },
+        { uid: 6003, cls: '网工1999' },
+        { uid: 6004, cls: '幼儿园2350' },
+        { uid: 6005, cls: '网工202602' },
+        { uid: 6006, cls: '计算机2319' },
+    ];
+    await Promise.all([
+        rankingDb.collection('domain.user').insertMany(cases.map(({ uid }) => ({ uid, domainId, join: true, rp: 0 }))),
+        rankingDb.collection('stu.info').insertMany(cases.map(({ uid, cls }) => ({ _id: uid, class: cls }))),
+        db.collection<{ _id: number, uname: string, priv: number }>('ranking.test.user').insertMany(cases.map(({ uid }) => ({
+            _id: uid, uname: `strict-${uid}`, priv: PRIV.PRIV_USER_PROFILE,
+        }))),
+    ]);
+    assert.deepEqual(await getGradeOptions(rankingDb, domainId), ['23']);
+    const unknown = await getGradeRpRanking(rankingDb, domainId, 'unknown', 1, 20);
+    assert.deepEqual(unknown.rows.map(({ uid }) => uid), [6001, 6002, 6003, 6004, 6005]);
+
+    assert.equal(qqFromValue(' 123456 '), '123456');
+    assert.equal(qqFromValue('123456@QQ.COM'), '123456');
+    assert.equal(qqFromValue('user@163.com'), '');
+    assert.equal(qqFromValue('01234'), '');
+    assert.equal(isDefaultAvatar(''), true);
+    assert.equal(isDefaultAvatar('gravatar:a@b.com'), true);
+    assert.equal(isDefaultAvatar('invalid-avatar'), true);
+    assert.equal(isDefaultAvatar('qq:123456'), false);
+    assert.equal(isDefaultAvatar('url:/file/2/.avatar.png'), false);
+    assert.equal(isDefaultAvatar('github:octocat'), false);
 });
