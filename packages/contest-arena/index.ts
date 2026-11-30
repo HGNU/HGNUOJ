@@ -1115,10 +1115,11 @@ export function apply(ctx: Context) {
         [RULE]: '现场赛',
     });
     ctx.on('app/started', async () => {
-        await db.ensureIndexes(db.collection<any>('contest.arena.mode'), {
-            name: 'contest_participant',
-            key: { domainId: 1, contest: 1, participantUid: 1 },
-        });
+        await db.ensureIndexes(
+            db.collection<any>('contest.arena.mode'),
+            { name: 'contest_participant', key: { domainId: 1, contest: 1, participantUid: 1 } },
+            { name: 'uid', key: { uid: 1 } },
+        );
         await db.ensureIndexes(db.collection<any>('contest.arena.import'), {
             name: 'expires',
             key: { expiresAt: 1 },

@@ -1,11 +1,23 @@
 /* eslint-disable no-await-in-loop -- Registration, duplicate checks and bindings must be updated in order. */
 import { ContestModel as contest, db, NotFoundError, PERM, PRIV, UserModel as user, ValidationError } from 'hydrooj';
-import { canReuseTeamRoster, modeWindow, ONSITE_RULE } from './mode-policy';
+import { canReuseTeamRoster, modeWindow, modeWindowsOverlap, ONSITE_RULE, selectActiveMode } from './mode-policy';
 
 export const modes = db.collection<any>('contest.arena.mode');
 export const imports = db.collection<any>('contest.arena.import');
 const statuses = db.collection<any>('document.status');
 const statusQuery = (tdoc: any, uid: number) => ({ domainId: tdoc.domainId, docType: 30, docId: tdoc.docId, uid });
+const modeKey = (uid: number, domainId: string, contestId: any) => `${uid}:${domainId}:${String(contestId)}`;
+const userModeFilter = (uid: number) => ({ $or: [{ uid }, { _id: uid }] });
+const sameContest = (aDomain: string, aContest: any, bDomain: string, bContest: any) => (
+    aDomain === bDomain && String(aContest) === String(bContest)
+);
+
+function validationReason(error: any) {
+    if (error instanceof ValidationError && Array.isArray(error.params) && error.params[0]) {
+        return String(error.params[0]);
+    }
+    return String(error?.message || '操作失败');
+}
 
 export function administrator(udoc: any, tdoc: any) {
     return (
@@ -55,7 +67,7 @@ async function resolveBinding(uid: number, binding: any) {
         || (binding.participantUid !== uid && !status.members?.includes(uid))
     ) { return null; }
     return {
-        binding,
+        binding: { ...binding, _id: uid },
         tdoc,
         ...modeWindow(tdoc),
         redirect: `/d/${encodeURIComponent(binding.domainId)}/contest/${tdoc.docId}/arena`,
@@ -64,19 +76,25 @@ async function resolveBinding(uid: number, binding: any) {
 
 export async function modeFor(uid: number) {
     if (!uid || uid < 0) return null;
-    const binding = await modes.findOne({ _id: uid });
-    if (binding) {
-        const current = await resolveBinding(uid, binding);
-        if (current) return current;
+    const docs = await modes.find(userModeFilter(uid)).toArray();
+    const valid: NonNullable<Awaited<ReturnType<typeof resolveBinding>>>[] = [];
+    const seen = new Set<string>();
+    const now = new Date();
+    for (const doc of docs) {
+        const current = await resolveBinding(uid, doc);
+        if (current) {
+            const key = modeKey(uid, doc.domainId, doc.contest);
+            if (!seen.has(key)) {
+                seen.add(key);
+                valid.push(current);
+            }
+            continue;
+        }
         // An enrollment in progress owns its reservation until it commits or expires.
-        if (binding.pendingUntil > new Date()) return null;
-        await modes.deleteOne({
-            _id: uid,
-            contest: binding.contest,
-            domainId: binding.domainId,
-            participantUid: binding.participantUid,
-        });
+        if (doc.pendingUntil > now) continue;
+        await modes.deleteOne({ _id: doc._id });
     }
+    if (valid.length) return selectActiveMode(valid);
     // Rule conversions and pre-existing registrations may not have a materialized binding yet.
     // Resolve from the authoritative registration instead of silently letting the account escape.
     const entries = await statuses
@@ -89,25 +107,79 @@ export async function modeFor(uid: number) {
         })
         .sort({ docId: -1 })
         .toArray();
+    const recovered: NonNullable<Awaited<ReturnType<typeof resolveBinding>>>[] = [];
     for (const status of entries) {
-        const candidate = { _id: uid, domainId: status.domainId, contest: status.docId, participantUid: status.uid };
+        const key = modeKey(uid, status.domainId, status.docId);
+        if (seen.has(key)) continue;
+        const candidate = { _id: key, uid, domainId: status.domainId, contest: status.docId, participantUid: status.uid };
         const current = await resolveBinding(uid, candidate);
         if (!current) continue;
+        seen.add(key);
         try {
             await modes.insertOne({ ...candidate, assignedAt: new Date(), recovered: true });
         } catch (error) {
             if (error?.code !== 11000) throw error;
-            const concurrent = await modes.findOne({ _id: uid });
-            return concurrent ? await resolveBinding(uid, concurrent) : null;
         }
-        return current;
+        recovered.push(current);
     }
-    return null;
+    return selectActiveMode(recovered);
+}
+
+async function checkNoOverlap(uid: number, udoc: any, targetTdoc: any, targetParticipantUid: number) {
+    const [docs, entries] = await Promise.all([
+        modes.find(userModeFilter(uid)).toArray(),
+        statuses
+            .find({
+                docType: 30,
+                attend: 1,
+                registrationCancelled: { $ne: true },
+                arenaMode: { $ne: 'released' },
+                $or: [{ uid }, { members: uid }],
+            })
+            .toArray(),
+    ]);
+    const now = new Date();
+    for (const doc of docs) {
+        if (sameContest(doc.domainId, doc.contest, targetTdoc.domainId, targetTdoc.docId)) {
+            if (doc.participantUid !== targetParticipantUid) {
+                throw new ValidationError(`账号 ${udoc?.uname || uid} 已作为其他参赛者报名`);
+            }
+            continue;
+        }
+        const valid = await resolveBinding(uid, doc);
+        const otherTdoc = valid?.tdoc || (doc.pendingUntil > now ? await contest.get(doc.domainId, doc.contest).catch(() => null) : null);
+        if (otherTdoc && modeWindowsOverlap(targetTdoc, otherTdoc)) {
+            throw new ValidationError(
+                `账号 ${udoc?.uname || uid} 已报名时间重叠的另一场现场赛（${otherTdoc.title}），请先解除或调整比赛时间`,
+            );
+        }
+    }
+    for (const status of entries) {
+        if (sameContest(status.domainId, status.docId, targetTdoc.domainId, targetTdoc.docId)) {
+            if (status.uid !== targetParticipantUid) {
+                throw new ValidationError(`账号 ${udoc?.uname || uid} 已作为其他参赛者报名`);
+            }
+            continue;
+        }
+        const valid = await resolveBinding(uid, {
+            domainId: status.domainId,
+            contest: status.docId,
+            participantUid: status.uid,
+        });
+        if (valid?.tdoc && modeWindowsOverlap(targetTdoc, valid.tdoc)) {
+            throw new ValidationError(
+                `账号 ${udoc?.uname || uid} 已报名时间重叠的另一场现场赛（${valid.tdoc.title}），请先解除或调整比赛时间`,
+            );
+        }
+    }
 }
 
 export async function checkRuleChange(tdoc: any, updates: any) {
-    if (updates.rule !== ONSITE_RULE || tdoc.rule === ONSITE_RULE) return;
     const converted = { ...tdoc, ...updates };
+    if (converted.rule !== ONSITE_RULE) return;
+    const enteringOnsite = tdoc.rule !== ONSITE_RULE;
+    const windowChanged = +converted.beginAt !== +tdoc.beginAt || +converted.endAt !== +tdoc.endAt;
+    if (!enteringOnsite && !windowChanged) return;
     const entries = await contest.getMultiStatus(tdoc.domainId, { docId: tdoc.docId, attend: 1 }).toArray();
     const participants = new Map<number, number>();
     for (const entry of entries) {
@@ -123,13 +195,7 @@ export async function checkRuleChange(tdoc: any, updates: any) {
         for (const uid of entry.members?.length ? entry.members : [entry.uid]) {
             const udoc = await eligibleMember(converted, uid);
             if (administrator(udoc, converted)) continue;
-            const current = await modeFor(uid);
-            const reserved = await modes.findOne({ _id: uid });
-            const other = current?.binding || (reserved?.pendingUntil > new Date() ? reserved : null);
-            if (
-                other
-                && (other.domainId !== tdoc.domainId || !other.contest.equals(tdoc.docId) || other.participantUid !== entry.uid)
-            ) { throw new ValidationError(`账号 ${udoc?.uname || uid} 已在另一场现场赛或另一支队伍中，请先解除`); }
+            await checkNoOverlap(uid, udoc, converted, entry.uid);
         }
     }
 }
@@ -142,7 +208,27 @@ export async function refreshContestBindings(tdoc: any) {
     const entries = await contest
         .getMultiStatus(tdoc.domainId, { docId: tdoc.docId, attend: 1, arenaMode: { $ne: 'released' } })
         .toArray();
-    for (const entry of entries) for (const uid of entry.members?.length ? entry.members : [entry.uid]) await modeFor(uid);
+    for (const entry of entries) {
+        for (const uid of entry.members?.length ? entry.members : [entry.uid]) {
+            const udoc = await user.getById(tdoc.domainId, uid);
+            if (!udoc || administrator(udoc, tdoc)) continue;
+            const existing = await modes.findOne({ ...userModeFilter(uid), domainId: tdoc.domainId, contest: tdoc.docId });
+            if (existing) continue;
+            try {
+                await modes.insertOne({
+                    _id: modeKey(uid, tdoc.domainId, tdoc.docId),
+                    uid,
+                    domainId: tdoc.domainId,
+                    contest: tdoc.docId,
+                    participantUid: entry.uid,
+                    assignedAt: new Date(),
+                    recovered: true,
+                });
+            } catch (error) {
+                if (error?.code !== 11000) throw error;
+            }
+        }
+    }
 }
 
 async function bind(tdoc: any, participantUid: number, members: number[], actor: number) {
@@ -157,24 +243,20 @@ async function bind(tdoc: any, participantUid: number, members: number[], actor:
         .limit(1)
         .next();
     if (duplicates) { throw new ValidationError('该账号已作为另一名参赛者或其他队伍报名，请先取消重复报名；解除参赛模式不会取消报名'); }
-    const created: number[] = [];
+    const created: string[] = [];
     try {
         for (const uid of members) {
             const udoc = await eligibleMember(tdoc, uid);
             if (administrator(udoc, tdoc) || contest.isDone(tdoc)) continue;
-            await modeFor(uid);
-            let old = await modes.findOne({ _id: uid });
-            if (old && (old.domainId !== tdoc.domainId || !old.contest.equals(tdoc.docId))) {
-                const valid = await modeFor(uid);
-                if (valid || old.pendingUntil > new Date()) { throw new ValidationError(`账号 ${udoc.uname} 已在另一场现场赛的参赛模式中，请先解除`); }
-                await modes.deleteOne({ _id: uid, contest: old.contest, domainId: old.domainId });
-                old = null;
-            }
+            await checkNoOverlap(uid, udoc, tdoc, participantUid);
+            const old = await modes.findOne({ ...userModeFilter(uid), domainId: tdoc.domainId, contest: tdoc.docId });
             if (old && old.participantUid !== participantUid) { throw new ValidationError(`账号 ${udoc.uname} 已作为其他参赛者报名`); }
             if (!old) {
+                const key = modeKey(uid, tdoc.domainId, tdoc.docId);
                 try {
                     await modes.insertOne({
-                        _id: uid,
+                        _id: key,
+                        uid,
                         domainId: tdoc.domainId,
                         contest: tdoc.docId,
                         participantUid,
@@ -182,10 +264,10 @@ async function bind(tdoc: any, participantUid: number, members: number[], actor:
                         assignedAt: new Date(),
                         pendingUntil: new Date(Date.now() + 60000),
                     });
-                    created.push(uid);
+                    created.push(key);
                 } catch (error) {
                     if (error?.code !== 11000) throw error;
-                    const concurrent = await modes.findOne({ _id: uid });
+                    const concurrent = await modes.findOne({ _id: key });
                     if (
                         concurrent?.domainId !== tdoc.domainId
                         || !concurrent?.contest.equals(tdoc.docId)
@@ -211,7 +293,7 @@ export function ids(value: unknown) {
 export async function enroll(tdoc: any, uids: number[], actor: number, unrank = false) {
     const result = { added: [] as number[], existing: [] as number[], failed: [] as { uid: number, reason: string }[] };
     for (const uid of uids) {
-        let created: number[] = [];
+        let created: string[] = [];
         try {
             const old = await contest.getStatus(tdoc.domainId, tdoc.docId, uid);
             if (old?.attend && !old.registrationCancelled) {
@@ -254,7 +336,7 @@ export async function enroll(tdoc: any, uids: number[], actor: number, unrank = 
             result.added.push(uid);
         } catch (error) {
             if (created.length) { await modes.deleteMany({ _id: { $in: created }, contest: tdoc.docId, domainId: tdoc.domainId }); }
-            result.failed.push({ uid, reason: error.message });
+            result.failed.push({ uid, reason: validationReason(error) });
         }
     }
     return result;
@@ -296,7 +378,7 @@ export async function enable(tdoc: any, uids: number[], actor: number) {
             );
             result.changed.push(uid);
         } catch (error) {
-            result.failed.push({ uid, reason: error.message });
+            result.failed.push({ uid, reason: validationReason(error) });
         }
     }
     return result;
