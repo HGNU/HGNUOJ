@@ -181,6 +181,7 @@ export class TemplateService extends Service {
   static inject = ['server'];
 
   registry: Record<string, string> = {};
+  private initialization?: Promise<void>;
 
   constructor(public ctx: Context) {
     super(ctx, 'template');
@@ -191,7 +192,8 @@ export class TemplateService extends Service {
       h.translate = h.translate.bind(h);
       h.url = h.url.bind(h);
       h.ctx = h.ctx.extend({ domain: h.domain });
-      h.renderHTML = ((orig) => function (name: string, args: Record<string, any>) {
+      h.renderHTML = ((orig) => async function (name: string, args: Record<string, any>) {
+        await that.whenReady();
         const s = name.split('.');
         let templateName = `${s[0]}.${h.domain._id}.${s[1]}`;
         if (!that.registry[templateName]) templateName = name;
@@ -281,11 +283,22 @@ export class TemplateService extends Service {
       accept: [],
       asFallback: true,
       priority: 1,
-      render: (name, args, context) => render(name, { ...context, ...args }),
+      render: async (name, args, context) => {
+        await this.whenReady();
+        return render(name, { ...context, ...args });
+      },
     });
   }
 
-  async [Service.init]() {
+  [Service.init]() {
+    return this.whenReady();
+  }
+
+  private whenReady() {
+    return this.initialization ??= this.loadTemplates();
+  }
+
+  private async loadTemplates() {
     const pending = Object.values(global.addons);
     const logger = this.ctx.logger('template');
     for (const i of pending) {
