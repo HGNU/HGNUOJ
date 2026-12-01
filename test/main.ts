@@ -32,11 +32,13 @@ describe('App', () => {
         console.log('Application inited in %d ms', Date.now() - init);
     }, { timeout: 30000 });
 
-    const routes = ['/', '/p', '/contest', '/homework', '/user/1', '/training'];
+    const routes = ['/', '/p', '/contest', '/homework', '/user/1'];
     for (const route of routes) {
         // eslint-disable-next-line ts/no-loop-func
         it(`GET ${route}`, () => agent.get(route).expect(200));
     }
+
+    it('Redirect anonymous training visitors to login', () => agent.get('/training').expect(302).expect('Location', /\/login(?:\?|$)/));
 
     it('API user', async () => {
         await agent.get('/api/user?args={"id":1}&projection=uname').expect({ uname: 'Hydro' });
@@ -88,11 +90,13 @@ describe('App', () => {
         await agent.get('/api/user?args={"id":2}&projection=uname').expect({ uname: 'root' });
     });
 
+    it('Open training after login', () => agent.get('/training').expect(200));
+
     // TODO add more tests
 
     const results: Record<string, autocannon.Result> = {};
     if (process.env.BENCHMARK) {
-        for (const route of routes) {
+        for (const route of [...routes, '/training']) {
             it(`Performance test ${route}`, { timeout: 60000 }, async () => {
                 const result = await autocannon({ url: `http://localhost:8888${route}` });
                 assert(result.errors === 0, `test ${route} returns errors`);
