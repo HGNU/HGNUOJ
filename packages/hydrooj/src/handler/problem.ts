@@ -304,13 +304,15 @@ export class ProblemDetailHandler extends ContestDetailBaseHandler {
     async _prepare(domainId: string, pid: number | string, tid?: ObjectId) {
         this.pdoc = await problem.get(domainId, pid);
         if (!this.pdoc) throw new ProblemNotFoundError(domainId, pid);
+        let onsiteProblemPreview = false;
         if (tid) {
             if (!this.tdoc?.pids?.includes(this.pdoc.docId)) throw new ContestNotFoundError(domainId, tid);
-            const juryPreview = this.tdoc.rule === 'icpc_domjudge' && ['get', 'head'].includes(this.request.method.toLowerCase())
-                && (this.user.own(this.tdoc) || this.user.hasPerm(PERM.PERM_EDIT_CONTEST));
-            if (!juryPreview && contest.isNotStarted(this.tdoc)) throw new ContestNotLiveError(tid);
             const ended = contest.isDone(this.tdoc, this.tdoc.rule === 'icpc_domjudge' ? undefined : this.tsdoc);
-            if (!juryPreview && !ended && (!this.tsdoc?.attend || !this.tsdoc.startAt)) throw new ContestNotAttendedError(tid);
+            const beforeStart = contest.isNotStarted(this.tdoc);
+            const needsEnrollment = !ended && (!this.tsdoc?.attend || !this.tsdoc.startAt);
+            onsiteProblemPreview = this.isOnsiteProblemPreview && (beforeStart || needsEnrollment);
+            if (!onsiteProblemPreview && beforeStart) throw new ContestNotLiveError(tid);
+            if (!onsiteProblemPreview && needsEnrollment) throw new ContestNotAttendedError(tid);
             // Delete problem-related info in contest mode
             if (this.pdoc.tag) this.pdoc.tag.length = 0;
             delete this.pdoc.nAccept;
@@ -364,13 +366,14 @@ export class ProblemDetailHandler extends ContestDetailBaseHandler {
             solutionCount: scnt,
             discussionCount: dcnt,
             tdoc: this.tdoc,
+            onsiteProblemPreview,
             owner_udoc: (tid && this.tdoc.owner !== this.pdoc.owner) ? await user.getById(domainId, this.tdoc.owner) : null,
             mode: !tid ? 'normal'
-                : !this.tsdoc?.attend ? 'view'
+                : onsiteProblemPreview || !this.tsdoc?.attend ? 'view'
                     : !contest.isDone(this.tdoc) ? 'contest'
                         : problem.canViewBy(this.pdoc, this.user) ? 'correction' : 'none',
         };
-        if (this.tdoc && this.tsdoc) {
+        if (this.tdoc && this.tsdoc && !onsiteProblemPreview) {
             const fields = ['attend', 'startAt', 'endAt'];
             if (contest.canShowSelfRecord.call(this, this.tdoc, true)) fields.push('detail');
             this.tsdoc = pick(this.tsdoc, fields) as typeof this.tsdoc;
@@ -436,7 +439,7 @@ export class ProblemDetailHandler extends ContestDetailBaseHandler {
                 raw: data,
             };
         }
-        if (!this.response.body.tdoc) {
+        if (!this.tdoc) {
             if (this.psdoc?.rid) {
                 this.response.body.rdoc = await record.get(this.args.domainId, this.psdoc.rid);
             }

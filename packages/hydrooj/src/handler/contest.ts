@@ -81,6 +81,13 @@ export class ContestDetailBaseHandler extends Handler {
     tsdoc?: ContestStatusDoc;
     team?: number;
 
+    protected get isOnsiteProblemPreview() {
+        if (!['get', 'head'].includes(this.request.method) || !contest.canPreviewOnsiteProblems(this.tdoc, this.user)) return false;
+        const routeName = this.context._matchedRouteName;
+        if (routeName === 'contest_problemlist' || routeName === 'problem_detail') return true;
+        return routeName === 'problem_file_download' && (this.request.query.type ?? 'additional_file') === 'additional_file';
+    }
+
     @param('tid', Types.ObjectId, true)
     async __prepare(domainId: string, tid: ObjectId) {
         if (!tid) return; // ProblemDetailHandler also extends from ContestDetailBaseHandler
@@ -134,7 +141,7 @@ export class ContestDetailBaseHandler extends Handler {
             {
                 name: 'contest_problemlist',
                 args: { tid, prefix: 'contest_problemlist' },
-                checker: () => this.tsdoc?.attend || contest.isDone(this.tdoc),
+                checker: () => this.tsdoc?.attend || contest.isDone(this.tdoc) || contest.canPreviewOnsiteProblems(this.tdoc, this.user),
             },
             {
                 name: 'contest_print',
@@ -338,20 +345,23 @@ export class ContestProblemListHandler extends ContestDetailBaseHandler {
 
     @param('tid', Types.ObjectId)
     async get(domainId: string, tid: ObjectId) {
-        if (contest.isNotStarted(this.tdoc)) throw new ContestNotLiveError(domainId, tid);
-        if (!this.tsdoc?.attend && !contest.isDone(this.tdoc)) throw new ContestNotAttendedError(domainId, tid);
+        const beforeStart = contest.isNotStarted(this.tdoc);
+        const needsEnrollment = !this.tsdoc?.attend && !contest.isDone(this.tdoc);
+        const previewOnly = this.isOnsiteProblemPreview && (beforeStart || needsEnrollment);
+        if (!previewOnly && beforeStart) throw new ContestNotLiveError(domainId, tid);
+        if (!previewOnly && needsEnrollment) throw new ContestNotAttendedError(domainId, tid);
         const [pdict, udict, tcdocs] = await Promise.all([
             problem.getList(domainId, this.tdoc.pids, true, true, problem.PROJECTION_CONTEST_LIST),
             user.getList(domainId, [this.tdoc.owner, this.user._id]),
-            contest.getMultiClarification(domainId, tid, this.tsdoc?.members?.length ? this.tsdoc.members : this.user._id,
+            previewOnly ? [] : contest.getMultiClarification(domainId, tid, this.tsdoc?.members?.length ? this.tsdoc.members : this.user._id,
                 this.tdoc.rule === 'icpc_domjudge' ? { participant: this.team ?? this.user._id, viewer: this.user._id } : undefined),
         ]);
         this.response.body = {
-            pdict, psdict: {}, udict, rdict: {}, tdoc: this.tdoc, tcdocs,
+            pdict, psdict: {}, udict, rdict: {}, tdoc: this.tdoc, tcdocs, onsiteProblemPreview: previewOnly,
         };
         this.response.template = 'contest_problemlist.html';
         this.response.body.showScore = Object.values(this.tdoc.score || {}).some((i) => i && i !== 100);
-        if (!this.tsdoc) return;
+        if (previewOnly || !this.tsdoc) return;
         if (this.tsdoc.attend && !this.tsdoc.startAt && contest.isOngoing(this.tdoc)) {
             await contest.setStatus(domainId, tid, this.team ?? this.user._id, { startAt: new Date() });
             this.tsdoc.startAt = new Date();

@@ -310,11 +310,11 @@ const page = new NamedPage(['problem_detail', 'contest_detail_problem', 'homewor
             <span className="id">{i}</span>
           </a>)}
         </div>
-        <li className="menu__item">
+        {UiContext.postSubmitUrl && <li className="menu__item">
           <button className="menu__link" onClick={clearAns}>
             <span className="icon icon-erase" /> {i18n('Clear answers')}
           </button>
-        </li>
+        </li>}
       </>;
     }
 
@@ -336,7 +336,9 @@ const page = new NamedPage(['problem_detail', 'contest_detail_problem', 'homewor
       setUpdate?.((v) => v + 1);
     }
 
-    if (cnt) {
+    if (cnt && !UiContext.postSubmitUrl) {
+      $('.objective-input').prop('disabled', true);
+    } else if (cnt) {
       await loadAns();
       $('.problem-content .typo').append(document.getElementsByClassName('nav__item--round').length
         ? `<input type="submit" disabled class="button rounded primary disabled" value="${i18n('Login to Submit')}" />`

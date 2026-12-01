@@ -1,15 +1,49 @@
 import assert from 'node:assert/strict';
 import { randomBytes } from 'node:crypto';
+import { ObjectId } from 'mongodb';
 import Schema from 'schemastery';
 import { STATUS } from '@hydrooj/common';
 import { getConfig, JudgeSettings, overrideConfig } from '../packages/hydrojudge/src/config';
 import { runFlow } from '../packages/hydrojudge/src/flow';
 import { apply as applyBuiltinJudge } from '../packages/hydrojudge/src/index';
+import { ContestNotAttendedError, ContestNotLiveError } from '../packages/hydrooj/src/error';
+import { ContestProblemListHandler } from '../packages/hydrooj/src/handler/contest';
 import { RULES } from '../packages/hydrooj/src/model/contest';
 import StudentModel, { deleteStudentCache, validateStudentInfo } from '../packages/hydrooj/src/model/stuinfo';
-import UserModel, { deleteUserCache } from '../packages/hydrooj/src/model/user';
+import UserModel, { deleteUserCache, User } from '../packages/hydrooj/src/model/user';
 import db from '../packages/hydrooj/src/service/db';
 import { SettingService } from '../packages/hydrooj/src/settings';
+
+export async function verifyOnsiteProblemPreview(user: User) {
+    const tid = new ObjectId();
+    const now = Date.now();
+    const tdoc = { docId: tid, owner: user._id, rule: 'icpc_domjudge', pids: [],
+        beginAt: new Date(now + 60000), endAt: new Date(now + 3600000) };
+    const handler = Object.assign(Object.create(ContestProblemListHandler.prototype), {
+        tdoc, user, request: { method: 'get', query: {} }, context: { _matchedRouteName: 'contest_problemlist' }, response: {},
+    });
+    for (const beforeStart of [true, false]) {
+        tdoc.beginAt = new Date(now + (beforeStart ? 60000 : -60000));
+        tdoc.owner = user._id;
+        await handler.get('system', tid);
+        assert.equal(handler.response.body.onsiteProblemPreview, true);
+        assert.equal(handler.response.body.tsdoc, undefined);
+        assert.equal(handler.response.body.rdocs, undefined);
+        tdoc.owner = 0;
+        await assert.rejects(handler.get('system', tid), beforeStart ? ContestNotLiveError : ContestNotAttendedError);
+    }
+    tdoc.owner = user._id;
+    handler.context._matchedRouteName = 'problem_detail';
+    assert.equal(handler.isOnsiteProblemPreview, true);
+    handler.context._matchedRouteName = 'problem_submit';
+    assert.equal(handler.isOnsiteProblemPreview, false);
+    handler.context._matchedRouteName = 'problem_detail';
+    handler.request.method = 'post';
+    assert.equal(handler.isOnsiteProblemPreview, false);
+    handler.request.method = 'get';
+    tdoc.rule = 'acm';
+    assert.equal(handler.isOnsiteProblemPreview, false);
+}
 
 // Run through `hydrooj cli execute` after bootstrapping an isolated test database.
 // Never run fixture mutations against a production database.
@@ -69,6 +103,8 @@ export async function run() {
         results.push('failed student insertion rolls back account creation');
 
         const user = await UserModel.getById('system', uid);
+        await verifyOnsiteProblemPreview(user);
+        results.push('onsite administrators can preview problems before and during the contest without enrolling');
         for (const [name, rule] of Object.entries(RULES)) {
             for (const isExport of [false, true]) {
                 const tdoc: any = { domainId: 'system', pids: [1], beginAt: new Date(0), endAt: new Date(1), rule: name };
