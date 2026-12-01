@@ -25,12 +25,12 @@
         <div role="status" class="participant-notice" data-notice hidden></div>
         <div role="alert" class="participant-error" data-error hidden></div>
       </div>
-      <div class="section__body no-padding participant-table-scroll"><table class="data-table participant-table">
-        <thead><tr><th><input type="checkbox" aria-label="全选参赛者" data-select-all></th><th>参赛者</th><th>班级</th><th>教室</th><th>座位号</th><th>排名</th>{% if onsite %}<th>参赛模式</th>{% endif %}<th class="participant-action-head">座位操作</th><th class="participant-action-head">排名操作</th>{% if onsite %}<th class="participant-action-head">模式操作</th>{% endif %}{% if hasResumable %}<th class="participant-action-head">恢复比赛</th>{% endif %}<th class="participant-action-head">报名操作</th></tr></thead>
+      <div class="section__body no-padding participant-table-scroll" role="region" aria-label="参赛者列表" tabindex="0"><table class="participant-table">
+        <thead><tr><th scope="col" class="participant-select"><label><input type="checkbox" aria-label="全选参赛者" data-select-all></label></th><th>参赛者</th><th>班级</th><th>教室</th><th>座位号</th><th>排名</th>{% if onsite %}<th>参赛模式</th>{% endif %}<th class="participant-action-head">座位操作</th><th class="participant-action-head">排名操作</th>{% if onsite %}<th class="participant-action-head">模式操作</th>{% endif %}{% if hasResumable %}<th class="participant-action-head">恢复比赛</th>{% endif %}<th class="participant-action-head">报名操作</th></tr></thead>
         <tbody>{% for row in rows %}<tr data-participant-row data-uid="{{ row.uid }}" data-name="{{ row.name }}" data-class="{{ row.className }}" data-classroom="{{ row.classroom }}" data-seat="{{ row.seat }}" data-search="{{ row.className }} {{ row.name }} {{ row.uname }} {{ row.uid }} {{ row.classroom }} {{ row.seat }}">
-          <td><input type="checkbox" aria-label="选择 {{ row.name }}" data-participant-check value="{{ row.uid }}"></td>
-          <td><strong>{{ row.name }}</strong></td>
-          <td>{{ row.className }}</td><td class="participant-location-value">{{ row.classroom or '—' }}</td><td class="participant-location-value">{{ row.seat or '—' }}</td><td>{% if onsite %}{{ '打星参赛' if row.unrank else '正式参赛' }}{% else %}{{ '不排名' if row.unrank else '排名' }}{% endif %}</td>
+          <td class="participant-select"><label><input type="checkbox" aria-label="选择 {{ row.name }}" data-participant-check value="{{ row.uid }}"></label></td>
+          <td class="participant-name"><strong>{{ row.name }}</strong></td>
+          <td class="participant-class">{{ row.className }}</td><td class="participant-location-value">{{ row.classroom or '—' }}</td><td class="participant-location-value">{{ row.seat or '—' }}</td><td class="participant-rank">{% if onsite %}{{ '打星参赛' if row.unrank else '正式参赛' }}{% else %}{{ '不排名' if row.unrank else '排名' }}{% endif %}</td>
           {% if onsite %}<td><span class="participant-mode {{ 'active' if row.restricted }}">{{ row.modeLabel }}</span></td>{% endif %}
           <td class="participant-actions"><button type="button" data-row-action="location" data-uid="{{ row.uid }}">{{ '修改座位' if row.classroom or row.seat else '设置座位' }}</button></td>
           <td class="participant-actions"><button type="button" data-row-action="rank" data-uid="{{ row.uid }}">{% if onsite %}{{ '设为正式参赛' if row.unrank else '设为打星参赛' }}{% else %}{{ '参与排名' if row.unrank else '设为不排名' }}{% endif %}</button></td>
