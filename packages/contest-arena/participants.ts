@@ -8,6 +8,7 @@ import {
     ContestModel as contest,
     Context,
     db,
+    DocumentModel,
     NotFoundError,
     ObjectId,
     PERM,
@@ -284,6 +285,22 @@ export class ArenaParticipantsHandler extends ContestManagementBaseHandler {
             if (!status?.attend) throw new ValidationError('该用户尚未报名');
             await contest.setStatus(this.domain._id, tdoc.docId, uid, { unrank: !status.unrank });
             this.response.body = { changed: [uid] };
+        } else if (action === 'batch_rank') {
+            const selected = ids(body.uids);
+            if (typeof body.unrank !== 'boolean') throw new ValidationError('请选择目标排名状态');
+            const scope = { docId: tdoc.docId, uid: { $in: selected }, attend: 1, registrationCancelled: { $ne: true } };
+            const { matchedCount } = await DocumentModel.setMultiStatus(tdoc.domainId, DocumentModel.TYPE_CONTEST, scope, { unrank: body.unrank });
+            if (matchedCount === selected.length) {
+                this.response.body = { changed: selected, failed: [] };
+            } else {
+                const applied = new Set(await contest.getMultiStatus(tdoc.domainId, { ...scope, unrank: body.unrank })
+                    .project({ uid: 1 }).map((status) => status.uid).toArray());
+                this.response.body = {
+                    changed: selected.filter((uid) => applied.has(uid)),
+                    failed: selected.filter((uid) => !applied.has(uid))
+                        .map((uid) => ({ uid, reason: '该参赛者的报名或排名状态已变更，请刷新列表' })),
+                };
+            }
         } else if (action === 'import') await this.importRoster();
         else if (action === 'resolve') await this.resolveImport();
         else throw new ValidationError('操作');

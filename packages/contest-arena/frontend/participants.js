@@ -33,9 +33,10 @@
         return [...root.querySelectorAll('[data-participant-check]:checked')].map((e) => +e.value);
     }
     function updateSelection() {
-        root.querySelector('[data-selection-count]').textContent = `已选择 ${selection().length} 项`;
+        const count = selection().length;
+        root.querySelector('[data-selection-count]').textContent = `已选择 ${count} 项`;
         for (const button of root.querySelectorAll('[data-bulk-action]')) {
-            button.disabled = busy || !selection().length;
+            button.disabled = busy || !count;
         }
         const visible = [...root.querySelectorAll('[data-participant-row]')].filter((row) => !row.hidden);
         const checked = visible.filter((row) => row.querySelector('[data-participant-check]').checked).length;
@@ -134,7 +135,8 @@
             const details = node('details', undefined, 'participant-result-issues');
             details.open = !data.duplicates?.length;
             const label = node('summary');
-            label.append(node('strong', `${list.children.length} 条未导入记录`), node('span', '查看详情'));
+            const issueType = data.changed ? '项处理失败' : '条未导入记录';
+            label.append(node('strong', `${list.children.length} ${issueType}`), node('span', '查看详情'));
             details.append(label, list);
             container.append(details);
         }
@@ -401,9 +403,9 @@
     for (const input of root.querySelectorAll('[data-participant-check]')) {
         input.addEventListener('change', updateSelection);
     }
-    async function execute(action, uids) {
+    async function execute(action, uids, fields = {}) {
         await working(async () => {
-            const data = await request(action, { uids });
+            const data = await request(action, { uids, ...fields });
             if (data.failed?.length) showResult(data);
             else reload(`已处理 ${data.changed?.length || 0} 项。${action === 'cancel' ? '评测记录已保留。' : ''}`);
         });
@@ -457,7 +459,14 @@
         }
     });
     for (const button of root.querySelectorAll('[data-bulk-action]')) {
-        button.addEventListener('click', () => confirmAction(button.dataset.bulkAction, selection()));
+        button.addEventListener('click', () => {
+            const action = button.dataset.bulkAction;
+            const uids = selection();
+            if (!uids.length) return;
+            if (action === 'batch_rank') {
+                execute(action, uids, { unrank: button.dataset.targetUnrank === 'true' });
+            } else confirmAction(action, uids);
+        });
     }
     try {
         const message = sessionStorage.getItem(noticeKey);
