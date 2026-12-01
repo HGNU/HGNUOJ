@@ -122,22 +122,6 @@ export async function accountImage(udoc: any, fallback: Image) {
     }
 }
 
-export async function accountImages(rows: { uid: number }[], users: Record<number, any>) {
-    const fallback: Image = { bytes: readFileSync(join(__dirname, 'frontend', 'hgnu-logo.png')), extension: 'png', mime: 'image/png' };
-    const images = new Map<number, Image>();
-    let cursor = 0;
-    let fallbackCount = 0;
-    await Promise.all(Array.from({ length: Math.min(6, rows.length) }, async () => {
-        while (cursor < rows.length) {
-            const { uid } = rows[cursor++];
-            const result = await accountImage(users[uid], fallback);
-            if (result.fallback) fallbackCount++;
-            images.set(uid, result.image);
-        }
-    }));
-    return { images, fallback, fallbackCount };
-}
-
 export async function createResolverPackage(tdoc: any, freezeMinutes?: string | number) {
     const statuses = await ContestModel.getMultiStatus(tdoc.domainId, {
         docId: tdoc.docId,
@@ -153,12 +137,28 @@ export async function createResolverPackage(tdoc: any, freezeMinutes?: string | 
         ProblemModel.getList(tdoc.domainId, tdoc.pids, true, true, ProblemModel.PROJECTION_CONTEST_DETAIL),
     ]);
     const data = buildResolverData(tdoc, statuses, users, problems, SettingModel.langs, { freezeMinutes });
-    const { images, fallback, fallbackCount } = await accountImages(data.rows, users);
-    const teamImages = new Map([...images].map(([uid, image]) => [resolverTeamId(uid), image]));
+    const fallback: Image = {
+        bytes: readFileSync(join(__dirname, 'frontend', 'hgnu-logo.png')),
+        extension: 'png',
+        mime: 'image/png',
+    };
+    const images = new Map<string, Image>();
+    let cursor = 0;
+    let fallbackCount = 0;
+    await Promise.all(
+        Array.from({ length: Math.min(6, data.rows.length) }, async () => {
+            while (cursor < data.rows.length) {
+                const row = data.rows[cursor++];
+                const result = await accountImage(users[row.uid], fallback);
+                if (result.fallback) fallbackCount++;
+                images.set(resolverTeamId(row.uid), result.image);
+            }
+        }),
+    );
     const files = new Map<string, Buffer>([['contest/logo.png', fallback.bytes]]);
     files.set('hgnu-onsite.jar', icpcClientAdapter());
     for (const team of data.collections.teams) {
-        const image = teamImages.get(team.id);
+        const image = images.get(team.id);
         const photo = `teams/${team.id}/photo.${image.extension}`;
         const logo = `organizations/${team.organization_id}/logo.${image.extension}`;
         const ref = (path: string) => [{ href: path, filename: path.split('/').at(-1), mime: image.mime }];

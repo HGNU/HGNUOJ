@@ -31,15 +31,14 @@ import { installPresentation } from './live';
 import { installMode } from './mode';
 import { clarificationNotices, readNotices } from './notifications';
 import { installParticipantManagement } from './participants';
-import { inlinePdfDisposition, scoreboardPdfDisposition } from './pdf';
+import { inlinePdfDisposition } from './pdf';
 import { contestTime, juryAnswered } from './presentation';
 import { allowedLanguageIds, problemLimits, statementPdf } from './problem';
 import { resolverFreeze } from './resolver';
-import { accountImages, createResolverPackage } from './resolver-package';
+import { createResolverPackage } from './resolver-package';
 import { avatarImage, badgeTextColor, medalCounts, medalFor, summarize } from './scoreboard';
-import { scoreboardPdf } from './scoreboard-pdf';
 import {
-    buildRows, excludedStatuses, finalizedSnapshot, firstSolvedBy, markedName, pendingStatuses, ratingReady, stats, submissionTime, verdicts,
+    excludedStatuses, finalizedSnapshot, firstSolvedBy, markedName, pendingStatuses, ranked, ratingReady, score, stats, submissionTime, verdicts,
 } from './scoring';
 import { submissionResult } from './submission';
 
@@ -84,6 +83,17 @@ const views = new Set([
 const alphabet = (index: number) => String.fromCharCode(65 + index);
 const hex = (id: any) => id?.toHexString?.() || String(id || '');
 const enabled = (tdoc: any) => tdoc.rule === RULE;
+
+function buildRows(tdoc: any, tsdocs: any[], frozen: boolean) {
+    return ranked(
+        tsdocs
+            .filter((row) => row.attend && !row.registrationCancelled)
+            .map((row) => ({
+                ...row,
+                ...score(tdoc, row.journal || [], frozen ? tdoc.lockAt : undefined),
+            })),
+    );
+}
 
 function installRule(ctx: Context) {
     const base = contest.RULES.acm;
@@ -295,7 +305,7 @@ export class ArenaBaseHandler extends ContestDetailBaseHandler {
         await this.sendPdf(`problem/${pdoc.domainId}/${pdoc.docId}/additional_file/${filename}`, filename);
     }
 
-    async data(view: string, problemId?: number, boardScope: 'all' | 'official' = 'all') {
+    async data(view: string, problemId?: number) {
         const before = contest.isNotStarted(this.tdoc);
         const ended = contest.isDone(this.tdoc);
         const participantEnded = contest.isDone(this.tdoc, this.tsdoc);
@@ -447,7 +457,7 @@ export class ArenaBaseHandler extends ContestDetailBaseHandler {
                     };
                 })
                 : [];
-        const rankRows = buildRows(this.tdoc, tsdocs, frozen && !realtime, boardScope);
+        const rankRows = buildRows(this.tdoc, tsdocs, frozen && !realtime);
         const first = firstSolvedBy(rankRows);
         const participantClass = (uid: number, members?: number[]) => [
             ...new Set((members?.length ? members : [uid]).map((id) => udict[id]?.class).filter(Boolean)),
@@ -806,7 +816,7 @@ export class ArenaBaseHandler extends ContestDetailBaseHandler {
                 arena.records = [];
             }
         }
-        return { arena, udict };
+        return { arena };
     }
 
     formatTime(date: Date) {
@@ -855,18 +865,7 @@ class ArenaPageHandler extends ArenaBaseHandler {
     async get() {
         const view = this.request.params.view || 'home';
         if (!views.has(view)) throw new NotFoundError();
-        const pdfScope = view === 'scoreboard' ? this.request.query.pdf : undefined;
-        if (pdfScope !== undefined && pdfScope !== 'official' && pdfScope !== 'all') throw new ValidationError('pdf');
-        const { arena, udict } = await this.data(view, undefined, pdfScope);
-        if (pdfScope) {
-            const { images } = await accountImages(arena.rows, udict);
-            const label = pdfScope === 'official' ? '正式参赛榜单' : '完整榜单';
-            const file = await scoreboardPdf(arena, label, images);
-            this.binary(file);
-            this.response.type = 'application/pdf';
-            this.response.disposition = scoreboardPdfDisposition(arena.title, label);
-            return;
-        }
+        const { arena } = await this.data(view);
         if (view === 'problem') {
             if (arena.problem.pdf) {
                 await this.sendProblemPdf(arena.problem.pid, arena.problem.pdf);
