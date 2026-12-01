@@ -3,7 +3,7 @@
 <div class="table-responsive"><table class="jury-submissions"><thead><tr><th scope="col">ID</th><th scope="col">time</th><th scope="col">team</th><th scope="col">problem</th><th scope="col">lang</th><th scope="col">result</th><th scope="col">test results</th></tr></thead><tbody>
 {% for row in arena.submissions.rows %}<tr>
   <td><a href="{{ row.url }}" data-arena-modal="submission" title="{{ row.id }}">s{{ row.number }}</a></td><td>{{ row.time }}</td>
-  <td class="queue-team"><span class="queue-username">{{ row.username }}</span> {{ row.team }}{% if row.class %}<small>{{ row.class }}</small>{% endif %}</td>
+  <td class="queue-team">{% if row.class %}<span class="queue-username">{{ row.class }}</span> {% endif %}{{ row.team }}<small>{{ row.username }}</small></td>
   <td>{% if row.problem %}<a href="{{ row.problem }}">{% endif %}<span class="problem-badge" style="background:{{ row.color }};color:{{ row.textColor }}">{{ row.label }}</span>{% if row.problem %}</a>{% endif %}</td>
   <td><span class="queue-language">{{ row.language }}</span></td><td><a class="queue-verdict {% if row.status == 1 %}queue-result-correct{% elif row.pending %}queue-result-pending{% else %}queue-result-rejected{% endif %}" href="{{ row.url }}" data-arena-modal="submission">{{ row.verdict }}</a></td>
   <td><a class="queue-checks" href="{{ row.url }}" data-arena-modal="submission" aria-label="Test results for submission {{ row.number }}">{% for item in row.checks %}<span class="queue-check queue-check-{{ item.style }}" title="Subtask {{ item.subtask }}, case {{ item.id }}: {{ item.verdict }}">{{ item.symbol }}</span>{% else %}<span class="text-muted">—</span>{% endfor %}</a></td>
