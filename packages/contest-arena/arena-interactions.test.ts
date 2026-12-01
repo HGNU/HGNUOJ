@@ -11,6 +11,7 @@ function harness(permission = 'granted', stored = new Map<string, string>(), req
     const events: Record<string, ((event?: any) => any)[]> = {};
     const intervals: { callback: () => void, delay: number }[] = [];
     const requests: string[] = []; const messages: any[] = [];
+    let noticeRequests = 0;
     const element = () => ({ textContent: '', hidden: false, disabled: false, href: '', style: {},
         classList: { toggle: () => {} }, setAttribute: () => {}, scrollIntoView: () => {},
         addEventListener(name, fn) { (events[`element:${name}:${this.key}`] ||= []).push(fn); }, key: '',
@@ -62,12 +63,18 @@ function harness(permission = 'granted', stored = new Map<string, string>(), req
         localStorage: { getItem: (key) => stored.get(key) || null, setItem: (key, value) => stored.set(key, value) },
         FormData: class { set() {} }, URL, AbortSignal,
         fetch: async (url, options) => {
+            if (String(url).endsWith('/state?view=notices')) {
+                noticeRequests++;
+                return { ok: true, json: async () => ({ notices }) };
+            }
             requests.push(options?.method || 'GET');
             return { ok: true, text: async () => JSON.stringify({ rid: 'record' }),
                 json: async () => ({ fragments: {}, now, start, end, notices }) };
         },
         setInterval: (callback, delay) => { intervals.push({ callback, delay }); } });
     return { document, events, intervals, requests, messages, dialog, clock, progress, error, stored, panel, noticeText,
+        get noticeRequests() { return noticeRequests; },
+        pollNotices() { return intervals.find((item) => item.delay === 20000).callback(); },
         setNotices(value) { notices = value; },
         advance(ms) { now += ms; intervals.find((item) => item.delay === 1000).callback(); },
         async click(key) { await Promise.all((events[`element:click:${key}`] || []).map((fn) => fn())); },
@@ -119,18 +126,39 @@ test('jury messages appear without desktop permission; enabled notifications sur
     const h = harness();
     const notice = { id: 'notice-1', title: 'Announcement', body: '题目已更正', url: '/contest/test/arena/clarification?did=1' };
     h.setNotices([notice]);
-    const poll = h.intervals.at(-1).callback;
-    poll(); await flush();
+    await flush();
+    h.pollNotices(); await flush();
     assert.equal(h.panel.hidden, false);
     assert.match(h.noticeText.textContent, /题目已更正/);
     assert.equal(h.messages.length, 0);
     await h.click('notify'); await flush();
     assert.equal(h.stored.get('arena:user:contest'), 'enabled');
     assert.equal(h.messages.filter((m) => m.tag === 'arena-clarification-notice-1').length, 1);
-    poll(); await flush();
+    h.pollNotices(); await flush();
     assert.equal(h.messages.filter((m) => m.tag === 'arena-clarification-notice-1').length, 1);
     const next = harness('granted', h.stored);
     next.document.hidden = true; next.setNotices([{ ...notice, id: 'notice-2' }]);
-    next.intervals.at(-1).callback(); await flush();
+    await flush();
+    next.pollNotices(); await flush();
     assert.equal(next.messages.filter((m) => m.tag === 'arena-clarification-notice-2').length, 1);
 });
+
+for (const permission of ['default', 'denied', 'granted']) {
+    test(`hidden team tab polls only unread messages every 20 seconds with desktop alerts off (permission: ${permission})`, async () => {
+        const h = harness(permission);
+        await flush();
+        assert.equal(h.noticeRequests, 1);
+        h.document.hidden = true;
+        h.setNotices([{ id: 'broadcast', body: '赛中通知', url: '/arena/clarification?did=1' }]);
+        h.intervals.find((item) => item.delay === 15000).callback();
+        h.pollNotices(); await flush();
+        assert.equal(h.noticeRequests, 2);
+        assert.match(h.noticeText.textContent, /赛中通知/);
+        assert.equal(h.document.title, '(1) Contest');
+        assert.equal(h.requests.length, 0);
+        assert.equal(h.messages.length, 0);
+        h.events.pagehide[0]();
+        h.pollNotices(); await flush();
+        assert.equal(h.noticeRequests, 2);
+    });
+}

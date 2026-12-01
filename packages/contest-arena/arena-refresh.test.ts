@@ -7,7 +7,7 @@ import test from 'node:test';
 const source = readFileSync(new URL('./frontend/arena.js', import.meta.url), 'utf8');
 const flush = () => new Promise<void>((resolve) => setImmediate(resolve));
 function harness(ended = false, view = 'home') {
-    const events: Record<string, () => void> = {};
+    const events: Record<string, (event?: { persisted: boolean }) => void> = {};
     const intervals: { callback: () => void, delay: number }[] = [];
     let requests = 0;
     let reloads = 0;
@@ -109,7 +109,7 @@ test('returning to a cached arena page resumes judgement and freeze polling', as
     poll();
     await flush();
     assert.equal(h.requests(), 0);
-    h.events.pageshow();
+    h.events.pageshow({ persisted: true });
     await flush();
     assert.equal(h.requests(), 1);
     poll();

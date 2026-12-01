@@ -86,6 +86,7 @@
                 if (typeof data.html !== 'string') throw new TypeError('Unable to load details. Reload the page and try again.');
                 detailDialog.querySelector('#detail-title').textContent = data.title;
                 detailDialog.querySelector('[data-detail-body]').innerHTML = data.html;
+                if (initial && !submission) window.dispatchEvent(new Event('arena-notices-read'));
             }
         } catch (error) {
             if (detailDialog.open && detailUrl === href && initial) {
@@ -154,6 +155,30 @@
     try {
         applyNotices(JSON.parse(noticePanel?.dataset.arenaNotices || '[]'));
     } catch {}
+    let noticeRequest = null;
+    async function refreshNotices(replace = false) {
+        if (!noticePanel || stopped || (noticeRequest && !replace)) return;
+        const request = fetch(`${state}?view=notices`, {
+            credentials: 'same-origin', headers: { Accept: 'application/json' }, cache: 'no-store',
+            signal: AbortSignal.timeout(15000),
+        });
+        noticeRequest = request;
+        try {
+            const response = await request;
+            if (response.ok) {
+                const { notices } = await response.json();
+                if (noticeRequest === request && !stopped && Array.isArray(notices)) applyNotices(notices);
+            }
+        } catch {
+            // Keep the last known unread messages until the next poll succeeds.
+        } finally {
+            if (noticeRequest === request) noticeRequest = null;
+        }
+    }
+    if (noticePanel) {
+        refreshNotices();
+        setInterval(refreshNotices, 20000);
+    }
     const markNoticesRead = async (event) => {
         const button = event.currentTarget;
         button.disabled = true;
@@ -288,7 +313,6 @@
                     }
                 }
             }
-            applyNotices(data.notices || []);
             filterTeams();
             clock();
             if (manual) hideError();
@@ -308,18 +332,23 @@
         if (!document.hidden) {
             clock();
             refresh();
+            refreshNotices();
         }
     });
     window.addEventListener('pagehide', () => {
         stopped = true;
     });
-    window.addEventListener('pageshow', () => {
+    window.addEventListener('pageshow', (event) => {
         stopped = false;
         clock();
         refresh();
+        if (event.persisted) refreshNotices(true);
     });
-    window.addEventListener('online', () => refresh());
-    window.addEventListener('arena-notices-read', () => refresh(true));
+    window.addEventListener('online', () => {
+        refresh();
+        refreshNotices();
+    });
+    window.addEventListener('arena-notices-read', () => refreshNotices(true));
     window.addEventListener('focus', () => {
         clock();
         refresh();
@@ -368,6 +397,7 @@
                 localStorage.setItem(notificationKey, notifications ? 'enabled' : 'disabled');
             } catch {}
             updateNotifyButton();
+            refreshNotices(true);
             refresh();
         });
     }

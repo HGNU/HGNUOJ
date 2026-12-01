@@ -282,6 +282,16 @@ export class ArenaBaseHandler extends ContestDetailBaseHandler {
         if (!this.running) throw new ValidationError('比赛未开始或已结束');
     }
 
+    teamClarifications() {
+        return contest.getMultiClarification(this.domainId, this.tid,
+            this.tsdoc?.members?.length ? this.tsdoc.members : this.user._id, { participant: this.mine, viewer: this.user._id });
+    }
+
+    unreadNotices(items: Awaited<ReturnType<typeof contest.getMultiClarification>>) {
+        const read = new Set<string>(this.session.arenaRead?.[hex(this.tid)] || []);
+        return clarificationNotices(items, (did) => this.link('clarification', { did })).filter((notice) => !read.has(notice.id));
+    }
+
     async sendPdf(target: string, filename: string) {
         if (!await storage.getMeta(target)) throw new NotFoundError('题面文件');
         this.response.body = await storage.get(target);
@@ -342,14 +352,8 @@ export class ArenaBaseHandler extends ContestDetailBaseHandler {
                     .limit(50)
                     .toArray()
                 : [],
-            this.tsdoc?.attend || this.jury
-                ? contest.getMultiClarification(
-                    this.domainId,
-                    this.tid,
-                    view === 'jury' ? undefined : this.tsdoc?.members?.length ? this.tsdoc.members : this.user._id,
-                    view === 'jury' ? undefined : { participant: this.mine, viewer: this.user._id },
-                )
-                : [],
+            view === 'jury' ? contest.getMultiClarification(this.domainId, this.tid)
+                : this.tsdoc?.attend || this.jury ? this.teamClarifications() : [],
         ]);
         const tsdocs = allStatuses.filter((row) => !row.registrationCancelled);
         const ids = [
@@ -543,10 +547,9 @@ export class ArenaBaseHandler extends ContestDetailBaseHandler {
             recordParticipants.get(hex(rdoc._id)) ?? memberParticipants.get(rdoc.uid) ?? rdoc.uid;
         const senderName = (uid: number, participant?: number) => uid === 0 ? 'Jury'
             : (participant !== undefined && participantNames.get(participant)) || udict[uid]?.name || udict[uid]?.uname || `Team ${uid}`;
-        const read = new Set<string>(this.session.arenaRead?.[hex(this.tid)] || []);
-        const notices = this.tsdoc?.attend
-            ? clarificationNotices(clarifications, (did) => this.link('clarification', { did })).filter((item) => !read.has(item.id))
-            : [];
+        const notices = this.tsdoc?.attend ? this.unreadNotices(view === 'jury'
+            ? clarifications.filter((item) => item.owner === 0 || contest.isOwnClarification(item, this.mine, this.user._id))
+            : clarifications) : [];
         const unread = notices.length;
         const clars = clarifications.map((item) => ({
             id: hex(item.docId),
@@ -932,9 +935,7 @@ class ArenaPageHandler extends ArenaBaseHandler {
 
     async postReadNotifications() {
         this.requireParticipant();
-        const items = await contest.getMultiClarification(this.domainId, this.tid,
-            this.tsdoc?.members?.length ? this.tsdoc.members : this.user._id, { participant: this.mine, viewer: this.user._id });
-        const notices = clarificationNotices(items, () => '');
+        const notices = this.unreadNotices(await this.teamClarifications());
         const did = String(this.request.body.did || '');
         if (did && !ObjectId.isValid(did)) throw new ValidationError('did');
         const ids = notices.filter((item) => !did || item.did === did).map((item) => item.id);
@@ -1019,6 +1020,11 @@ class ArenaResolverExportHandler extends ArenaBaseHandler {
 class ArenaStateHandler extends ArenaBaseHandler {
     async get() {
         const view = String(this.request.query.view || 'home');
+        if (view === 'notices') {
+            this.requireParticipant();
+            this.response.body = { notices: this.unreadNotices(await this.teamClarifications()) };
+            return;
+        }
         if (!views.has(view)) throw new NotFoundError();
         const { arena } = await this.data(view);
         const fragments: Record<string, string> = {};
