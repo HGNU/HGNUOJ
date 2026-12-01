@@ -43,9 +43,32 @@ describe('App', () => {
         await agent.get('/api/user?args={"id":2}&projection=uname').expect(null);
     });
 
+    it('Reject non-QQ addresses at registration', async () => {
+        for (const mail of ['test@example.com', 'test@qq.com.example.com', 'test@sub.qq.com']) {
+            // eslint-disable-next-line no-await-in-loop
+            await agent.post('/register').send({ mail }).expect(403);
+        }
+    });
+
+    it('Reject an outstanding registration link for a non-QQ address', async () => {
+        const { TokenModel } = require('hydrooj');
+        const mail = 'legacy@example.com';
+        const [code] = await TokenModel.add(TokenModel.TYPE_REGISTRATION, 60, {
+            mail, identity: { provider: 'mail', platform: 'mail', id: mail },
+        });
+        try {
+            await agent.get(`/register/${code}`).expect(403);
+            await agent.post(`/register/${code}`)
+                .send({ ...Root, uname: Root.username, verifyPassword: Root.password, mail: 'substitute@qq.com' })
+                .expect(403);
+        } finally {
+            await TokenModel.del(code, TokenModel.TYPE_REGISTRATION);
+        }
+    });
+
     it('Create User', async () => {
         const redirect = await agent.post('/register')
-            .send({ mail: 'test@example.com' })
+            .send({ mail: 'test@QQ.COM' })
             .expect(302)
             .then((res) => res.headers.location);
         await agent.post(redirect)
