@@ -58,6 +58,17 @@ test('another accepted submission keeps a team balloon valid when the original i
     assert.equal(view.counts.withdrawn, 0);
 });
 
+test('starred balloon eligibility follows the contest switch and preserves deliveries already made', () => {
+    const balloons = [{ _id: 'star', uid: -1, pid: 12 }, { _id: 'sent', uid: -1, pid: 13, sent: 42 },
+        { _id: 'ranked', uid: 2, pid: 12 }];
+    const statuses = [{ uid: -1, attend: 1, members: [3], unrank: true }, { uid: 2, attend: 1 }];
+    const records = balloons.map((b) => ({ _id: b._id, uid: b.uid < 0 ? 3 : b.uid, status: 1, pid: b.pid }));
+    for (const policy of [{}, { balloonForUnranked: false }, { balloonForUnranked: true }]) {
+        const view = balloonView({ pids: [12, 13], ...policy }, balloons, {}, statuses, records);
+        assert.deepEqual(view.rows.map((r) => r.status), [policy.balloonForUnranked ? 'pending' : 'withdrawn', 'delivered', 'pending']);
+    }
+});
+
 test('a deleted source record withdraws the task unless another accepted team submission exists', () => {
     const tdoc = { pids: [12] };
     const balloons = [{ _id: 'deleted', uid: 2, pid: 12 }];

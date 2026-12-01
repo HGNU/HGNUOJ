@@ -40,11 +40,10 @@ function compareSubmissions(a: Entry, b: Entry) {
     return submissionTime(a) - submissionTime(b) || a.rid.toHexString().localeCompare(b.rid.toHexString());
 }
 
-export function firstSolvedBy(rows: { uid: number, unrank?: boolean, detail: Record<number, Entry> }[]) {
+export function firstSolvedBy(rows: { uid: number, detail: Record<number, Entry> }[]) {
     const first = new Map<number, Entry>();
     const winners = new Map<number, number>();
     for (const row of rows) {
-        if (row.unrank) continue;
         for (const cell of Object.values(row.detail)) {
             if (cell.status !== 1) continue;
             const previous = first.get(cell.pid);
@@ -98,33 +97,34 @@ export function score(tdoc: any, journal: Entry[], cutoff?: Date) {
     };
 }
 
-export function compare(a: any, b: any) {
+function compareScore(a: any, b: any) {
     return (
-        Number(!!a.unrank) - Number(!!b.unrank)
-        || (b.accept || 0) - (a.accept || 0)
+        (b.accept || 0) - (a.accept || 0)
         || (a.time || 0) - (b.time || 0)
         || (a.lastAccepted ?? -1) - (b.lastAccepted ?? -1)
-        || a.uid - b.uid
     );
+}
+
+export function markedName(name: string, unrank?: boolean) {
+    return unrank ? `${name}★` : name;
+}
+
+export function compare(a: any, b: any) {
+    return compareScore(a, b) || a.uid - b.uid;
 }
 
 export function ranked(rows: any[]) {
     const sorted = [...rows].sort(compare);
-    let official = 0;
-    let previous: any;
-    let previousRank = 0;
-    return sorted.map((row) => {
-        if (row.unrank) return { ...row, rank: '*' };
-        official++;
-        const tied =
-            previous
-            && row.accept === previous.accept
-            && row.time === previous.time
-            && (row.lastAccepted ?? -1) === (previous.lastAccepted ?? -1);
-        const rank = tied ? previousRank : official;
-        previous = row;
-        previousRank = rank;
-        return { ...row, rank };
+    let rank = 0;
+    let officialCount = 0;
+    let officialRank = 0;
+    return sorted.map((row, index) => {
+        if (!index || compareScore(row, sorted[index - 1])) {
+            rank = index + 1;
+            officialRank = officialCount + 1;
+        }
+        if (!row.unrank) officialCount++;
+        return { ...row, rank, officialRank: row.unrank ? null : officialRank };
     });
 }
 

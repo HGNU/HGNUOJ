@@ -25,7 +25,7 @@ function build(records: any[], overrides = {}, rows: any[] = [{ uid: 1, attend: 
         new Date(+start + at * 1000), previous);
 }
 
-test('live first-to-solve has one official winner, by submission milliseconds then record ID', () => {
+test('live first-to-solve includes starred teams and uses submission milliseconds then record ID', () => {
     const a = record(60, 1, 1, 1);
     const b = record(60, 1, 1, 2);
     const star = record(59, 1, 1, 3);
@@ -34,8 +34,8 @@ test('live first-to-solve has one official winner, by submission milliseconds th
         .filter((row) => row.problems.some((cell) => cell.first_to_solve)).map((row) => row.team_id);
     const early = new Date(+start + 60120);
     const late = new Date(+start + 60850);
-    assert.deepEqual(winners([a, b, star]), ['team-1']);
-    assert.deepEqual(winners([{ ...b, submittedAt: early }, star, { ...a, submittedAt: late }]), ['team-2']);
+    assert.deepEqual(winners([a, b, star]), ['team-3']);
+    assert.deepEqual(winners([{ ...b, submittedAt: early }, { ...star, submittedAt: late }, { ...a, submittedAt: late }]), ['team-2']);
     assert.deepEqual(winners([{ ...b, submittedAt: early }, { ...a, submittedAt: early }]), ['team-1']);
     assert.equal(build([{ ...b, submittedAt: early }], {}, rows).collections.submissions[0].contest_time, '0:01:00.120');
 });
@@ -129,18 +129,28 @@ test('pre-start data hides statements and submissions; out-of-window, other-doma
     assert.equal(result.scoreboard.rows[0].score.num_solved, 0);
 });
 
-test('starred participants remain visible to presentations without occupying official API ranks', () => {
-    const result = build([record(100, 1), record(110, 1, 1, 2)], {},
+test('Presentation and the API include starred teams in numeric ranks and mark only their display names', () => {
+    const records = [record(100, 1), record(155, 1, 2), record(110, 1, 1, 2)];
+    const result = build(records, {},
         [{ uid: 1, attend: 1, unrank: true, journal: [] }, { uid: 2, attend: 1, journal: [] }]);
     const starred = result.collections.teams.find((t) => t.id === 'team-1');
+    const regular = result.collections.teams.find((t) => t.id === 'team-2');
     assert.equal(starred.hidden, false);
-    assert(starred.group_ids.includes('hgnu-unranked'));
-    assert.equal(result.contest.main_scoreboard_group_id, 'participants');
-    assert.deepEqual(result.scoreboard.rows.map((r) => r.team_id), ['team-2']);
-    assert.equal(result.scoreboard.rows[0].rank, 1);
-    assert.equal(result.rows.find((r) => r.uid === 1).rank, '*');
+    assert.equal(starred.name, '软工2601-甲★');
+    assert.equal(starred.display_name, starred.name);
+    assert.equal(regular.display_name, '计科2602-乙');
+    for (const team of [starred, regular]) assert(team.group_ids.includes(result.contest.main_scoreboard_group_id));
+    assert(starred.group_ids.includes('hgnu-starred'));
+    assert(!result.collections.groups.some((g) => g.id === 'hgnu-unranked'));
+    assert.deepEqual(result.scoreboard.rows.map((r) => [r.team_id, r.rank]), [['team-1', 1], ['team-2', 2]]);
     assert(result.collections.submissions.some((s) => s.team_id === 'team-1'));
-    assert(result.collections.judgements.length > 0);
+    assert.equal(result.collections.judgements.length, 3);
+    const corrected = build(records, {},
+        [{ uid: 1, attend: 1 }, { uid: 2, attend: 1 }]);
+    const changes = changesBetween(new Map(result.objects.map((o) => [feedKey(o), o])), corrected.objects);
+    assert(changes.some((o) => o.type === 'teams' && o.id === 'team-1' && o.data.display_name === '软工2601-甲'));
+    assert(changes.some((o) => o.type === 'groups' && o.id === 'hgnu-starred' && o.data === null));
+    assert(!changes.some((o) => o.type === 'submissions' || o.type === 'judgements'));
 });
 
 test('unsupported results fail closed; unchanged objects produce no redundant events', () => {

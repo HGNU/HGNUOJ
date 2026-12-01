@@ -82,7 +82,7 @@
             const change = element('button', 'balloon-text-button', '更换');
             change.type = 'button';
             change.onclick = () => {
-                Object.assign(r, { uid: null, query: '', spt: '', hasSpt: false });
+                Object.assign(r, { uid: null, query: '', spt: '', hasSpt: false, sptSuffix: '', editingSpt: false });
                 redraw();
                 find(`[data-runner="${index}"] input[type=search]`).focus();
             };
@@ -105,9 +105,9 @@
         function selectRunner(profile) {
             if (busy) return;
             const saved = settings.runners.find((item) => item.uid === profile.uid);
-            Object.assign(r, profile, { hasSpt: !!saved?.hasSpt, query: '' });
+            Object.assign(r, profile, { hasSpt: !!saved?.hasSpt, sptSuffix: saved?.sptSuffix || '', query: '' });
             redraw();
-            find(`[data-runner="${index}"] [data-runner-spt]`).focus();
+            find(`[data-runner="${index}"] :is([data-runner-spt], [data-edit-spt])`).focus();
         }
         async function search(query, version, after = 0) {
             if (!field.isConnected || version !== generation) return;
@@ -155,18 +155,34 @@
                 row.dataset.runner = String(i);
                 row.append(element('span', 'balloon-runner-order', String(i + 1)));
                 const identity = runnerPicker(r, i, renderRunners);
-                const secret = element('label', 'balloon-runner-field', 'WxPusher SPT');
-                const spt = element('input', 'textbox');
-                spt.type = 'password';
-                spt.autocomplete = 'new-password';
-                spt.maxLength = 512;
-                spt.value = r.spt || '';
-                spt.dataset.runnerSpt = '';
-                spt.required = !r.hasSpt;
-                spt.disabled = !r.uid;
-                spt.placeholder = r.hasSpt ? '已配置，留空保留' : '输入该发放员的 SPT_…';
-                spt.setAttribute('aria-label', `第 ${i + 1} 位发放员 SPT`);
-                secret.append(spt);
+                const secret = element('div', 'balloon-runner-field', 'WxPusher SPT');
+                if (r.hasSpt && !r.editingSpt) {
+                    secret.append(element('strong', 'balloon-runner-identity', r.sptSuffix ? `SPT_••••${r.sptSuffix}` : '已保存'));
+                } else {
+                    const spt = element('input', 'textbox');
+                    spt.type = 'password';
+                    spt.autocomplete = 'new-password';
+                    spt.maxLength = 512;
+                    spt.value = r.spt || '';
+                    spt.dataset.runnerSpt = '';
+                    spt.required = true;
+                    spt.disabled = !r.uid;
+                    spt.placeholder = '输入该发放员的 SPT_…';
+                    spt.setAttribute('aria-label', `第 ${i + 1} 位发放员 SPT`);
+                    secret.append(spt);
+                }
+                if (r.hasSpt) {
+                    const edit = element('button', 'balloon-text-button', r.editingSpt ? '取消更换' : '更换 SPT');
+                    edit.type = 'button';
+                    edit.dataset.editSpt = '';
+                    edit.onclick = () => {
+                        r.editingSpt = !r.editingSpt;
+                        r.spt = '';
+                        renderRunners();
+                        find(`[data-runner="${i}"] :is([data-runner-spt], [data-edit-spt])`).focus();
+                    };
+                    secret.append(edit);
+                }
                 const tools = element('div', 'balloon-runner-tools');
                 const active = element('label');
                 const check = element('input');

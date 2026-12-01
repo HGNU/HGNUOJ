@@ -127,8 +127,6 @@ try {
     Write-Host "Java $($selected.Version): $($selected.Path)"
     Write-Host "Presentation Client: $PresentationDir"
     $classpath = Join-Path $PresentationDir 'lib/*'
-    $adapter = Join-Path $PSScriptRoot 'hgnu-onsite.jar'
-    if (-not (Test-Path -LiteralPath $adapter -PathType Leaf)) { throw '启动包缺少 hgnu-onsite.jar，请重新完整解压。' }
     $connection = Get-Content -LiteralPath (Join-Path $PSScriptRoot 'connection.json') -Raw -Encoding UTF8 | ConvertFrom-Json
     $uri = [Uri]$connection.url
     if (-not $uri.IsAbsoluteUri -or $uri.Scheme -notin @('http', 'https') -or $uri.UserInfo) { throw '比赛数据地址不正确。' }
@@ -147,10 +145,10 @@ try {
     Push-Location -LiteralPath $PSScriptRoot
     $clientCache = Join-Path ([IO.Path]::GetTempPath()) ('hgnuoj-presentation-' + [Guid]::NewGuid().ToString('N'))
     try {
-        if ($Check) { & $selected.Path "-javaagent:$adapter" -cp $classpath $main --version }
+        if ($Check) { & $selected.Path -cp $classpath $main --version }
         else {
             New-Item -ItemType Directory -Path $clientCache -ErrorAction Stop | Out-Null
-            & $selected.Path -Xmx1024m "-Djava.io.tmpdir=$clientCache" "-javaagent:$adapter" -cp $classpath $main @presentationArgs
+            & $selected.Path -Xmx1024m "-Djava.io.tmpdir=$clientCache" -cp $classpath $main @presentationArgs
         }
         $resolverExit = $LASTEXITCODE
     } finally {

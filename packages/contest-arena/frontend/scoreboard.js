@@ -168,7 +168,7 @@
                 count++;
                 const rank = row.dataset.rank;
                 const label = row.querySelector('[data-rank-label]') || row.querySelector('.rank');
-                if (label) label.textContent = rank === previousRank && rank !== '*' ? '' : rank;
+                if (label) label.textContent = rank === previousRank ? '' : rank;
                 previousRank = rank;
                 if (selected && favorites && row.querySelector('[data-favorite]')) {
                     const copy = row.cloneNode(true);

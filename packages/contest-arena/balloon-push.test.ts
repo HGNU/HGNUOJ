@@ -183,9 +183,15 @@ test('configuration rejects duplicate receivers, stale updates and removal of pe
         await store.configure(scope, { enabled: true, baseUrl: 'https://oj.example', revision: '' }, runners, 99);
         const job = await store.assign(scope, { domainId: 'test', contestId: 'config', balloonId: 'one', expiresAt: new Date(Date.now() + 7200000) });
         const config = await store.publicSettings(scope);
+        assert.deepEqual(config.runners.map((r) => r.sptSuffix), runners.map((r) => r.spt.slice(-4)));
+        assert(runners.every((r) => !JSON.stringify(config).includes(r.spt)));
         await assert.rejects(() => store.configure(scope, { ...config, revision: '' }, runners, 99));
         await assert.rejects(() => store.configure(scope, config, runners.slice(1), 99));
         await store.configure(scope, { ...config, enabled: false }, runners.map((r) => ({ ...r, spt: '' })), 99);
+        const saved = await settings.findOne({ _id: scope });
+        for (const r of saved.runners) {
+            assert.equal(await secrets.open(r.sptBox, `${scope}/${r.uid}/spt`), runners.find((original) => original.uid === r.uid).spt);
+        }
         const token = (await store.link(job)).split('#')[1]; assert.equal((await store.authorize(job._id, token)).job.uid, 1);
     });
 });

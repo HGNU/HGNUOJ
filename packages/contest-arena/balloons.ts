@@ -30,7 +30,7 @@ export async function balloonPageData(domainId: string, tdoc: any) {
         balloonPushRows(domainId, tdoc.docId, view.rows),
         pushSettings.findOne({ _id: pushScope(domainId, String(tdoc.docId)), enabled: true }, { projection: { _id: 1 } }),
     ]);
-    return { ...view, rows, pushEnabled: !!config };
+    return { ...view, rows, pushEnabled: !!config, balloonForUnranked: tdoc.balloonForUnranked === true };
 }
 
 class BalloonManagementHandler extends ContestManagementBaseHandler {
@@ -70,7 +70,10 @@ class BalloonManagementHandler extends ContestManagementBaseHandler {
             try { config = validateBalloonConfig(this.tdoc.pids, this.request.body.config); } catch (error) {
                 throw new ValidationError(error.message);
             }
-            await contest.edit(this.domain._id, this.tdoc.docId, { balloon: config, balloonDisabled: false });
+            const { balloonForUnranked } = this.request.body;
+            if (balloonForUnranked !== undefined && typeof balloonForUnranked !== 'boolean') throw new ValidationError('打星选手气球设置无效');
+            await contest.edit(this.domain._id, this.tdoc.docId, { balloon: config, balloonDisabled: false,
+                ...(balloonForUnranked === undefined ? {} : { balloonForUnranked }) });
         } else if (operation === 'disable') {
             await contest.edit(this.domain._id, this.tdoc.docId, { balloonDisabled: true });
         } else if (operation === 'deliver' || operation === 'undo') {

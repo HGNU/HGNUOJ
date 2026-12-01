@@ -118,7 +118,7 @@ export function buildLiveData(
     objects.push({ type: 'state', data: state });
     const first = firstSolvedBy(entities.rows);
     const scoreboard = { time: now.toISOString(), contest_time: relativeTime(Math.max(0, +now - start)), state,
-        rows: entities.rows.filter((r) => !r.unrank).map((row) => ({ rank: row.rank, team_id: resolverTeamId(row.uid),
+        rows: entities.rows.map((row) => ({ rank: row.rank, team_id: resolverTeamId(row.uid),
             score: { num_solved: row.accept, total_time: row.time / 60 },
             problems: tdoc.pids.map((pid) => {
                 const cell = row.detail[pid];

@@ -252,6 +252,7 @@ export interface RecordStatDoc {
 }
 
 export interface ScoreboardNode {
+    unrank?: boolean;
     type: 'stu_class' | 'stu_stuid' | 'stu_name' | 'string' | 'rank' | 'user' | 'email'
         | 'record' | 'records' | 'problem' | 'solved' | 'time' | 'total_score';
     value: string; // 显示分数
@@ -297,6 +298,7 @@ export interface Tdoc extends Document {
     autoHide?: boolean;
     balloon?: Record<number, string | { color: string, name: string }>;
     balloonDisabled?: boolean;
+    balloonForUnranked?: boolean;
     score?: Record<number, number>;
     langs?: string[];
     allowTeam?: boolean;

@@ -36,10 +36,12 @@ export class BalloonPushStore {
 
     async publicSettings(scope: string, fallbackUrl = '') {
         const c = await this.settings.findOne({ _id: scope });
+        const runners = await Promise.all((c?.runners || []).map(async (r) => {
+            const suffix = r.sptBox ? (await this.secrets.open(r.sptBox, `${scope}/${r.uid}/spt`).catch(() => '')).slice(-4) : '';
+            return { uid: r.uid, username: r.username, name: r.name, active: !!r.active, hasSpt: !!r.sptBox, sptSuffix: suffix };
+        }));
         return { enabled: !!c?.enabled, baseUrl: c?.baseUrl || fallbackUrl, revision: c?.revision || '',
-            nextName: nextPushRunner(c?.runners || [], c?.lastUid)?.name || '',
-            runners: (c?.runners || []).map((r) => ({ uid: r.uid, username: r.username, name: r.name,
-                active: !!r.active, hasSpt: !!r.sptBox })) };
+            nextName: nextPushRunner(c?.runners || [], c?.lastUid)?.name || '', runners };
     }
 
     async configure(scope: string, input: any, runners: any[], actor: number) {

@@ -1,3 +1,4 @@
+import { canReceiveBalloon } from 'hydrooj/src/lib/balloon';
 import { badgeTextColor, problemColors } from './scoreboard';
 
 export const balloonPalette = [
@@ -67,7 +68,7 @@ export function balloonView(tdoc: any, balloons: any[], users: any, statuses: an
         const sender = typeof b.sent === 'number' ? users[b.sent] : null;
         const result: any = results.get(String(b.rid || b._id));
         const alternative = accepted.get(`${b.uid}/${b.pid}`);
-        const withdrawn = !!s?.registrationCancelled || !tdoc.pids.includes(b.pid)
+        const withdrawn = !!s?.registrationCancelled || (!b.sent && !canReceiveBalloon(tdoc, s)) || !tdoc.pids.includes(b.pid)
             || ((!result || result.status !== 1) && !alternative);
         const color = config[b.pid] || { color: '#808080', name: '未配置' };
         const index = tdoc.pids.indexOf(b.pid);

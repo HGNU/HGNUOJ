@@ -1,15 +1,14 @@
 # ICPC client compatibility
 
-Official ICPC Tools calculates standings locally. Its numeric rank cannot
-represent an unofficial participant, so merely making these teams visible
-would consume official ranks.
+Presentation Client calculates live standings locally using its native scoring.
+Every active team belongs to the `participants` main scoreboard group. Starred
+teams additionally belong to the `hgnu-starred` group and have ★ appended to
+their display names. All teams receive numeric ranks. Earlier startup packages
+also use native ranks for this feed because it omits the historical
+`hgnu-unranked` group.
 
-`hgnu-onsite.jar` is a small Java agent included in both startup downloads.
-It keeps the official sorting and tie rules, moves only teams belonging to
-the reserved `hgnu-unranked` group after official participants, and excludes
-them from rank numbering. Internal rank zero is rendered as `*` in the shared
-scoreboard used by Presentation Client and Resolver. Awards remain the explicit
-team lists exported by HGNUOJ; the adapter does not generate awards. The official
+`hgnu-onsite.jar` is a small Java agent included in the Resolver download.
+The archive contains official participants and their submissions. The official
 award renderer merges multiple first-to-solve awards and rewrites their citations;
 the adapter keeps that merge and supplies the Chinese title `最快解题奖`.
 
@@ -28,6 +27,4 @@ The build verifies the pinned ASM 9.7.1 SHA-256, embeds its BSD license, and
 includes this adapter's Java sources in the jar. It uses fixed zip timestamps
 for reproducible output. End users only need a compatible JRE, not a JDK.
 
-The Contest API's standard scoreboard endpoint remains a scoreboard of the
-`participants` group with integer ranks. All visible teams, including unofficial
-ones, and their submissions are available in the event feed for the clients.
+The Contest API's scoreboard endpoint and live event feed cover the same teams.

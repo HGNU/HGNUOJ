@@ -9,6 +9,7 @@
     let problems = JSON.parse(root.dataset.problems);
     let rows = JSON.parse(root.dataset.initial);
     let enabled = root.dataset.enabled === 'true';
+    let balloonForUnranked = find('[data-balloon-unranked]').checked;
     let pushEnabled = root.dataset.pushEnabled === 'true';
     let status = 'pending';
     let page = 1;
@@ -215,6 +216,7 @@
     const apply = (data) => {
         rows = data.rows;
         if (typeof data.enabled === 'boolean') enabled = data.enabled;
+        if (typeof data.balloonForUnranked === 'boolean') balloonForUnranked = data.balloonForUnranked;
         if (typeof data.pushEnabled === 'boolean') pushEnabled = data.pushEnabled;
         if (data.config) problems = problems.map((p) => ({ ...p, ...data.config[p.pid] }));
         showProblems();
@@ -406,12 +408,13 @@
         }
         if (target.matches('[data-balloon-configure]') && !busy) {
             draft = structuredClone(problems);
+            find('[data-balloon-unranked]').checked = balloonForUnranked;
             renderColors();
             configError.hidden = true;
             find('[data-balloon-disable]').hidden = !enabled;
             find('[data-balloon-config-state]').textContent = enabled ? '自动生成已开启' : '保存后开启自动生成';
             configDialog.showModal();
-            find('[data-balloon-save]').textContent = enabled ? '保存配色' : '保存并开启';
+            find('[data-balloon-save]').textContent = enabled ? '保存设置' : '保存并开启';
         }
         if (target.matches('[data-balloon-close]') && !busy) configDialog.close();
         if (target.matches('[data-balloon-defaults]')) {
@@ -482,18 +485,19 @@
         try {
             const data = await request({
                 operation: 'configure',
+                balloonForUnranked: find('[data-balloon-unranked]').checked,
                 config: Object.fromEntries(draft.map((p) => [p.pid, { color: p.color, name: p.name }])),
             });
             apply(data);
             configDialog.close();
-            showMessage('配色已保存，气球已启用');
+            showMessage('气球设置已保存');
         } catch (error) {
             configError.textContent = error.message;
             configError.hidden = false;
         } finally {
             busy = false;
             for (const [el, disabled] of controls) el.disabled = disabled;
-            find('[data-balloon-save]').textContent = enabled ? '保存配色' : '保存并开启';
+            find('[data-balloon-save]').textContent = enabled ? '保存设置' : '保存并开启';
             render();
         }
     });

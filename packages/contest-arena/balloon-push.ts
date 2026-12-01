@@ -3,6 +3,7 @@ import { randomBytes } from 'crypto';
 import { ContestModel as contest, Context, db, DomainModel as domain, Handler, Logger, ObjectId, PERM,
     UserModel as user, ValidationError } from 'hydrooj';
 import { ContestManagementBaseHandler } from 'hydrooj/src/handler/contest';
+import { canReceiveBalloon } from 'hydrooj/src/lib/balloon';
 import { pushJobId, pushScope, PushSecrets, sendWxPusher } from './balloon-push-data';
 import { BalloonPushStore, InvalidDeliveryLink, PushBusy } from './balloon-push-store';
 
@@ -267,7 +268,8 @@ export function installBalloonPush(ctx: Context, assetVersion: string, read: typ
             const scope = pushScope(domainId, String(tid));
             const config = await pushSettings.findOne({ _id: scope, enabled: true });
             if (!config || bdoc.sent || +(bdoc.createdAt || bdoc._id.getTimestamp()) < +config.activatedAt) return;
-            const tdoc = await contest.get(domainId, tid);
+            const [tdoc, participant] = await Promise.all([contest.get(domainId, tid), contest.getStatus(domainId, tid, bdoc.uid)]);
+            if (!canReceiveBalloon(tdoc, participant)) return;
             await balloonPush.assign(scope, { domainId, contestId: String(tid), balloonId: String(bdoc._id),
                 expiresAt: new Date(+tdoc.endAt + 2 * 3600000) });
         } catch { logger.warn('气球通知排队暂时失败，后台任务将继续恢复'); }

@@ -1,10 +1,9 @@
 import { createHash } from 'crypto';
 import { balloonConfig } from './balloon-data';
-import { ranked, score } from './scoring';
+import { markedName, ranked, score } from './scoring';
 
 const classId = (name: string) => `class-${createHash('sha256').update(name).digest('hex').slice(0, 16)}`;
 export const resolverTeamId = (uid: number) => `team-${uid < 0 ? `g${-uid}` : uid}`;
-export const UNRANKED_GROUP = 'hgnu-unranked';
 
 /** Shared, explicitly public ICPC team/problem metadata for live feeds and Resolver archives. */
 export function contestEntities(tdoc: any, statuses: any[], users: Record<number, any>, pdict: Record<number, any>) {
@@ -13,9 +12,9 @@ export function contestEntities(tdoc: any, statuses: any[], users: Record<number
     const teams: any[] = [];
     const organizations: any[] = [];
     const groups: any[] = [
-        { id: 'participants', name: '正式参赛者', type: 'participation' },
-        { id: UNRANKED_GROUP, name: '打星参赛者', type: 'participation' },
+        { id: 'participants', name: '参赛者', type: 'participation' },
     ];
+    if (rows.some((row) => row.unrank)) groups.push({ id: 'hgnu-starred', name: '打星参赛者', type: 'eligibility' });
     const knownClasses = new Set<string>();
     const knownTeams = new Set<number>();
     const image = (path: string) => [{ href: path, filename: path.split('/').at(-1), mime: 'image/png' }];
@@ -41,14 +40,15 @@ export function contestEntities(tdoc: any, statuses: any[], users: Record<number
             formal_name: affiliation,
             logo: image(`organizations/${organization}/logo.png`),
         });
-        const displayName = `${affiliation}-${row.displayName || udoc.name || udoc.displayName || udoc.uname || `Team ${row.uid}`}`;
+        const teamName = row.displayName || udoc.name || udoc.displayName || udoc.uname || `Team ${row.uid}`;
+        const displayName = `${affiliation}-${markedName(teamName, row.unrank)}`;
         teams.push({
             id: team,
             label: String(row.uid),
             name: displayName,
             display_name: displayName,
             organization_id: organization,
-            group_ids: [row.unrank ? UNRANKED_GROUP : 'participants', group],
+            group_ids: row.unrank ? ['participants', group, 'hgnu-starred'] : ['participants', group],
             hidden: false,
             photo: image(`teams/${team}/photo.png`),
         });

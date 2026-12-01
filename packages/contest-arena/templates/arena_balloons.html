@@ -4,7 +4,7 @@
 <div class="row" id="balloon-manager" data-api="{{ balloon.api }}" data-push-api="{{ balloon.pushApi }}" data-push-enabled="{{ 'true' if balloon.pushEnabled else 'false' }}" data-csrf="{{ balloon.csrf }}" data-enabled="{{ 'true' if balloon.enabled else 'false' }}" data-problems="{{ balloon.problems|json }}" data-palette="{{ balloon.palette|json }}" data-initial="{{ balloon.rows|json }}">
   <div class="medium-9 columns">
     <section class="section balloon-section">
-      <div class="section__header balloon-heading"><div><h1 class="section__title"><span class="balloon-glyph" aria-hidden="true"></span>气球管理</h1><span class="balloon-enabled" data-balloon-enabled>{{ '自动生成已开启' if balloon.enabled else '自动生成未开启' }}</span></div><div class="balloon-heading-actions"><button type="button" class="rounded button" data-open-push>通知设置</button><button type="button" class="primary rounded button" data-balloon-configure>气球配色</button></div></div>
+      <div class="section__header balloon-heading"><div><h1 class="section__title"><span class="balloon-glyph" aria-hidden="true"></span>气球管理</h1><span class="balloon-enabled" data-balloon-enabled>{{ '自动生成已开启' if balloon.enabled else '自动生成未开启' }}</span></div><div class="balloon-heading-actions"><button type="button" class="rounded button" data-open-push>通知设置</button><button type="button" class="primary rounded button" data-balloon-configure>气球设置</button></div></div>
       <div class="section__body balloon-body">
         <noscript><p>请启用 JavaScript 后管理气球。</p></noscript>
         <div class="balloon-problem-strip" data-problem-strip></div>
@@ -21,8 +21,8 @@
   </div>
   <aside class="medium-3 columns">{% include "partials/contest_sidebar_management.html" %}</aside>
   <dialog class="balloon-dialog" data-balloon-config-dialog aria-labelledby="balloon-config-title"><form data-balloon-config-form>
-    <div class="balloon-dialog-heading"><h2 id="balloon-config-title">气球配色</h2><button type="button" aria-label="关闭配色" data-balloon-close>×</button></div>
-    <div class="balloon-dialog-body"><div class="balloon-config-toolbar"><span data-balloon-config-state></span><button type="button" class="rounded button" data-balloon-defaults>恢复默认配色</button></div><div data-balloon-color-rows></div><div class="balloon-error" role="alert" data-balloon-config-error hidden></div></div>
+    <div class="balloon-dialog-heading"><h2 id="balloon-config-title">气球设置</h2><button type="button" aria-label="关闭气球设置" data-balloon-close>×</button></div>
+    <div class="balloon-dialog-body"><div class="balloon-config-toolbar"><span data-balloon-config-state></span><button type="button" class="rounded button" data-balloon-defaults>恢复默认配色</button></div><div class="balloon-push-switch"><label><input type="checkbox" data-balloon-unranked{% if balloon.balloonForUnranked %} checked{% endif %}> 给打星选手发放气球</label></div><div data-balloon-color-rows></div><div class="balloon-error" role="alert" data-balloon-config-error hidden></div></div>
     <div class="balloon-dialog-footer"><button type="button" class="balloon-text-button balloon-danger" data-balloon-disable>暂停生成气球</button><span></span><button type="button" class="rounded button" data-balloon-close>取消</button><button type="submit" class="primary rounded button" data-balloon-save>保存并开启</button></div>
   </form></dialog>
   <dialog class="balloon-dialog balloon-confirm-dialog" data-balloon-confirm aria-labelledby="balloon-confirm-title"><div class="balloon-dialog-heading"><h2 id="balloon-confirm-title">确认气球操作</h2><button type="button" aria-label="取消操作" data-confirm-cancel>×</button></div><div class="balloon-dialog-body" data-confirm-message></div><div class="balloon-dialog-footer"><span></span><button type="button" class="rounded button" data-confirm-cancel>取消</button><button type="button" class="primary rounded button" data-confirm-ok>确认</button></div></dialog>

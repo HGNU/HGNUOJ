@@ -14,6 +14,7 @@ import {
     ScoreboardRow, SubtaskResult, Tdoc,
 } from '../interface';
 import avatar from '../lib/avatar';
+import { canReceiveBalloon } from '../lib/balloon';
 import bus from '../service/bus';
 import db from '../service/db';
 import type { Handler } from '../service/server';
@@ -872,22 +873,46 @@ export async function getRelated(domainId: string, pid: number, rule?: string) {
     return await document.getMulti(domainId, document.TYPE_CONTEST, { pids: pid, rule: rule || { $in: rules } }).toArray();
 }
 
-async function refreshFirstBalloon(domainId: string, tid: ObjectId, pid: number) {
-    const tdoc = await get(domainId, tid);
+async function refreshFirstBalloon(tdoc: Tdoc, pid: number) {
+    const { domainId, docId: tid } = tdoc;
     const scope: any = { contest: tid, pid };
     if (tdoc.rule === 'icpc_domjudge') {
         scope._id = { $gte: ObjectId.createFromTime(Math.ceil(+tdoc.beginAt / 1000)),
             $lt: ObjectId.createFromTime(Math.ceil(+tdoc.endAt / 1000)) };
     }
-    const accepted = await RecordModel.getMulti(domainId, { ...scope, status: STATUS.STATUS_ACCEPTED })
-        .sort({ _id: 1 }).project({ _id: 1, uid: 1 }).limit(1).next();
+    const special = await document.getMultiStatus(domainId, document.TYPE_CONTEST, { docId: tid,
+        $or: [{ registrationCancelled: true }, { unrank: true }] }).project({ uid: 1, unrank: 1, registrationCancelled: 1 }).toArray();
+    const participants = new Map(special.map((s) => [s.uid, s]));
+    const resolveTeam = tdoc.allowTeam || special.some((s) => s.uid < 0);
+    const excluded = special.filter((s) => !canReceiveBalloon(tdoc, s)).map((s) => s.uid);
+    async function firstEligible(query: Filter<RecordDoc>, needsBalloon: boolean) {
+        if (!special.length || (!resolveTeam && (!needsBalloon || !tdoc.balloonForUnranked))) {
+            return RecordModel.getMulti(domainId, { ...query, ...(excluded.length ? { uid: { $nin: excluded } } : {}) })
+                .sort({ _id: 1 }).project({ _id: 1, uid: 1 }).limit(1).next();
+        }
+        const cursor = RecordModel.getMulti(domainId, query).sort({ _id: 1 }).project({ _id: 1, uid: 1 });
+        try {
+            for await (const r of cursor) {
+                // eslint-disable-next-line ts/no-use-before-define -- A team's journal owns its historical submissions.
+                const uid = resolveTeam ? await getRecordParticipant(domainId, tid, r.uid, r._id) : r.uid;
+                const participant = participants.get(uid);
+                if (!canReceiveBalloon(tdoc, participant)) continue;
+                // A pass from before starred balloons were enabled may never have generated a task.
+                if (needsBalloon && participant?.unrank && !await collBalloon.findOne({ domainId, tid, pid, uid })) continue;
+                return r;
+            }
+            return null;
+        } finally {
+            await cursor.close();
+        }
+    }
+    const accepted = await firstEligible({ ...scope, status: STATUS.STATUS_ACCEPTED }, true);
     if (!accepted) {
         await collBalloon.updateMany({ domainId, tid, pid, first: true }, { $unset: { first: '' } });
         return;
     }
-    const pending = await RecordModel.getMulti(domainId, { ...scope, _id: { ...scope._id, $lt: accepted._id },
-        status: { $in: [STATUS.STATUS_WAITING, STATUS.STATUS_COMPILING, STATUS.STATUS_JUDGING, STATUS.STATUS_FETCHED] } })
-        .project({ _id: 1 }).limit(1).next();
+    const pending = await firstEligible({ ...scope, _id: { ...scope._id, $lt: accepted._id },
+        status: { $in: [STATUS.STATUS_WAITING, STATUS.STATUS_COMPILING, STATUS.STATUS_JUDGING, STATUS.STATUS_FETCHED] } }, false);
     // An older pending record must never hold up a completed judgement. Its final callback resolves first blood.
     if (pending) return;
     // eslint-disable-next-line ts/no-use-before-define -- Ownership lookups are grouped with the roster helpers below.
@@ -903,9 +928,12 @@ async function refreshFirstBalloon(domainId: string, tid: ObjectId, pid: number)
     }
 }
 
-export async function addBalloon(domainId: string, tid: ObjectId, uid: number, rid: ObjectId, pid: number) {
+export async function addBalloon(domainId: string, tid: ObjectId, uid: number, rid: ObjectId, pid: number, contestDoc?: Tdoc) {
+    const tdoc = contestDoc ?? await get(domainId, tid);
+    // eslint-disable-next-line ts/no-use-before-define
+    if (!canReceiveBalloon(tdoc, await getStatus(domainId, tid, uid))) return null;
     if (await collBalloon.findOne({ domainId, tid, pid, uid })) {
-        await refreshFirstBalloon(domainId, tid, pid);
+        await refreshFirstBalloon(tdoc, pid);
         return null;
     }
     const newBdoc = { _id: rid, domainId, tid, pid, uid, createdAt: new Date() };
@@ -915,11 +943,11 @@ export async function addBalloon(domainId: string, tid: ObjectId, uid: number, r
         if (error.code !== 11000) throw error;
         // Simultaneous AC/rejudge callbacks must not abort the contest journal update.
         if (!await collBalloon.findOne({ domainId, tid, pid, uid })) throw error;
-        await refreshFirstBalloon(domainId, tid, pid);
+        await refreshFirstBalloon(tdoc, pid);
         return null;
     }
     bus.emit('contest/balloon', domainId, tid, newBdoc);
-    await refreshFirstBalloon(domainId, tid, pid);
+    await refreshFirstBalloon(tdoc, pid);
     return rid;
 }
 
@@ -940,6 +968,13 @@ export async function setBalloonDelivery(domainId: string, tid: ObjectId, _id: O
     if (sender !== null && (!Number.isSafeInteger(sender) || sender <= 0)) throw new ValidationError('sender');
     // false/0 were used by old integrations and both mean not yet delivered.
     const pending: any = { domainId, tid, _id, sent: { $in: [null, false, 0] } };
+    if (sender !== null) {
+        const balloon = await collBalloon.findOne(pending, { projection: { uid: 1 } });
+        if (!balloon) return null;
+        // eslint-disable-next-line ts/no-use-before-define
+        const [tdoc, participant] = await Promise.all([get(domainId, tid), getStatus(domainId, tid, balloon.uid)]);
+        if (!canReceiveBalloon(tdoc, participant)) throw new ValidationError('该参赛者当前不发放气球');
+    }
     const previous = sender === null
         ? await collBalloon.findOneAndUpdate({ domainId, tid, _id }, { $unset: { sent: '', sentAt: '' } })
         : await collBalloon.findOneAndUpdate(pending, { $set: { sent: sender, sentAt: new Date() } });
@@ -999,8 +1034,9 @@ export async function updateStatus(
     const inWindow = !onsite || (tdoc.pids.includes(pid) && stamp >= +tdoc.beginAt && stamp < +tdoc.endAt);
     // A pre-freeze submission can finish judging after the public scoreboard freezes.
     const balloonVisible = !isLocked(tdoc) || (onsite && stamp < +tdoc.lockAt);
-    if (tdoc.balloon?.[pid] && !tdoc.balloonDisabled && inWindow && balloonVisible && status === STATUS.STATUS_ACCEPTED
-        && !(await getStatus(domainId, tid, uid))?.registrationCancelled) await addBalloon(domainId, tid, uid, rid, pid);
+    if (tdoc.balloon?.[pid] && !tdoc.balloonDisabled && inWindow && balloonVisible && status === STATUS.STATUS_ACCEPTED) {
+        await addBalloon(domainId, tid, uid, rid, pid, tdoc);
+    }
     const tsdoc = await document.revPushStatus(tdoc.domainId, document.TYPE_CONTEST, tdoc.docId, uid, 'journal', {
         rid, pid, status, score, subtasks, lang, ...(onsite && submittedAt ? { submittedAt } : {}),
     }, 'rid');
@@ -1009,7 +1045,7 @@ export async function updateStatus(
     const updated = await document.revSetStatus(tdoc.domainId, document.TYPE_CONTEST, tdoc.docId, uid, tsdoc.rev, { journal, ...stats });
     if (tdoc.balloon?.[pid] && !tdoc.balloonDisabled && status !== STATUS.STATUS_ACCEPTED
         && ![STATUS.STATUS_WAITING, STATUS.STATUS_COMPILING, STATUS.STATUS_JUDGING, STATUS.STATUS_FETCHED].includes(status)) {
-        await refreshFirstBalloon(domainId, tid, pid);
+        await refreshFirstBalloon(tdoc, pid);
     }
     return updated;
 }
