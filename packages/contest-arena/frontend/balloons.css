@@ -43,9 +43,11 @@
 #balloon-manager .balloon-runner-tools{font-size:13px;align-items:center;gap:4px}
 #balloon-manager .balloon-runner-moves{display:flex;flex-wrap:wrap;gap:2px}
 #balloon-manager .balloon-runner-tools .balloon-text-button{font-size:12px;min-height:30px;padding:5px}
-#balloon-manager .balloon-runner-row{grid-template-columns:25px minmax(0,1fr) minmax(0,1.15fr) 150px}
-#balloon-manager .balloon-runner-field{font-size:12px}
-#balloon-manager .balloon-runner-field input{font-size:13px!important;height:36px}
+#balloon-manager .balloon-runner-row{grid-template-columns:25px minmax(0,1fr) minmax(0,1.15fr) 150px;align-items:start}
+#balloon-manager .balloon-runner-order{padding-top:23px;line-height:36px}
+#balloon-manager .balloon-runner-field{display:block;min-width:0;font-size:12px;line-height:18px}
+#balloon-manager .balloon-runner-field input.textbox{display:block;box-sizing:border-box;width:100%;height:36px;font-size:13px!important}
+#balloon-manager .balloon-runner-tools>label{min-height:18px;line-height:18px;margin:0}
 #balloon-manager .balloon-push-empty{font-size:13px;color:#8193a2;text-align:center;padding:30px 0}
 #balloon-manager .balloon-dialog-footer{flex-wrap:wrap}
 #balloon-manager .balloon-confirm-dialog .balloon-dialog-body{overflow-wrap:anywhere}
