@@ -25,6 +25,21 @@ function build(records: any[], overrides = {}, rows: any[] = [{ uid: 1, attend: 
         new Date(+start + at * 1000), previous);
 }
 
+test('live first-to-solve has one official winner, by submission milliseconds then record ID', () => {
+    const a = record(60, 1, 1, 1);
+    const b = record(60, 1, 1, 2);
+    const star = record(59, 1, 1, 3);
+    const rows = [1, 2, 3].map((uid) => ({ uid, attend: 1, unrank: uid === 3 }));
+    const winners = (records: any[]) => build(records, {}, rows).scoreboard.rows
+        .filter((row) => row.problems.some((cell) => cell.first_to_solve)).map((row) => row.team_id);
+    const early = new Date(+start + 60120);
+    const late = new Date(+start + 60850);
+    assert.deepEqual(winners([a, b, star]), ['team-1']);
+    assert.deepEqual(winners([{ ...b, submittedAt: early }, star, { ...a, submittedAt: late }]), ['team-2']);
+    assert.deepEqual(winners([{ ...b, submittedAt: early }, { ...a, submittedAt: early }]), ['team-1']);
+    assert.equal(build([{ ...b, submittedAt: early }], {}, rows).collections.submissions[0].contest_time, '0:01:00.120');
+});
+
 test('public projection contains class-name and images, but no source, tests or private account fields', () => {
     const result = build([record(125, 1)]);
     assert.equal(result.collections.teams[0].name, '软工2601-甲');

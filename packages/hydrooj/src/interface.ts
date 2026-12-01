@@ -231,6 +231,7 @@ export type RecordDoc = {
     [K in keyof RecordPayload]: K extends 'hackTarget' | 'contest' ? ObjectId : RecordPayload[K];
 } & {
     _id: ObjectId;
+    submittedAt?: Date;
     notify?: boolean;
 };
 
@@ -439,6 +440,7 @@ export interface OplogDoc extends Record<string, any> {
 
 export interface ContestJournalEntry extends Record<string, any> {
     rid: ObjectId;
+    submittedAt?: Date;
     pid: number;
     score: number;
     status: number;

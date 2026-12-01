@@ -2,7 +2,7 @@ import { readFileSync } from 'fs';
 import { join } from 'path';
 import { contestEntities, resolverTeamId } from './contest-data';
 import { medalCounts, medalFor } from './scoreboard';
-import { excludedStatuses, pendingStatuses, ranked, score } from './scoring';
+import { excludedStatuses, firstSolvedBy, pendingStatuses, ranked, score, submissionTime } from './scoring';
 
 /** ICPC Contest API 2026-01 snapshot. Exporting never changes the contest. */
 export const resolverJudgements: Record<number, { id: string, name: string, penalty: boolean, solved: boolean }> = {
@@ -82,7 +82,7 @@ export function buildResolverData(
     let ignoredRuns = 0;
     for (const row of rows) {
         for (const entry of [...(row.journal || [])].sort((a, b) => hex(a.rid).localeCompare(hex(b.rid)))) {
-            const stamp = +entry.rid.getTimestamp();
+            const stamp = submissionTime(entry);
             if (!tdoc.pids.includes(entry.pid) || stamp < start || stamp >= end) continue;
             const rid = hex(entry.rid);
             const team = resolverTeamId(row.uid);
@@ -124,7 +124,7 @@ export function buildResolverData(
             });
         }
     }
-    submissions.sort((a, b) => a.id.localeCompare(b.id));
+    submissions.sort((a, b) => a.time.localeCompare(b.time) || a.id.localeCompare(b.id));
     const languageObjects = [...languageIds].sort().map((key) => ({
         id: key,
         name: languages[key]?.display || key,
@@ -163,24 +163,14 @@ export function buildResolverData(
         team_ids: rows.filter((row) => medalFor(row, medals) === kind).map((row) => resolverTeamId(row.uid)),
         display_mode: 'detail',
     }));
-    // Use the final accepted submissions, in exact submission order, rather than
-    // rounded scoreboard minutes or judge completion time. Unofficial teams do
-    // not take an award away from the first eligible participant.
-    const eligibleTeams = new Set(rows.filter((row) => !row.unrank).map((row) => resolverTeamId(row.uid)));
-    const accepted = new Set(judgements.filter((item) => item.judgement_type_id === 'AC').map((item) => item.submission_id));
-    const fastest = new Map<string, string>();
-    for (const submission of submissions) {
-        if (eligibleTeams.has(submission.team_id) && accepted.has(submission.id) && !fastest.has(submission.problem_id)) {
-            fastest.set(submission.problem_id, submission.team_id);
-        }
-    }
+    const fastest = firstSolvedBy(rows);
     for (const problem of problems) {
-        const winner = fastest.get(problem.id);
-        if (winner) {
+        const winner = fastest.get(Number(problem.id));
+        if (winner !== undefined) {
             awards.push({
                 id: `first-to-solve-${problem.id}`,
                 citation: `最快解题奖（${problem.label} 题）`,
-                team_ids: [winner],
+                team_ids: [resolverTeamId(winner)],
                 display_mode: 'detail',
             });
         }

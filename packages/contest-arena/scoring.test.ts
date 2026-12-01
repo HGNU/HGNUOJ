@@ -107,6 +107,23 @@ test('empty, cancelled and unofficial-only contests do not consume personal rati
     assert.equal(ratingReady(contest, [{ attend: 1, journal: [entry(120, 7)] }], end), true);
 });
 
+test('a starred pending submission waits for Resolver but does not block official RP', () => {
+    const official = entry(60, 1);
+    const starred = entry(120, 0);
+    const rows = [
+        { uid: 1, attend: 1, journal: [official] },
+        { uid: -2, members: [2, 3], attend: 1, unrank: true, journal: [starred] },
+    ];
+    const records = [
+        { uid: 1, _id: official.rid, pid: 1, status: 1 },
+        { uid: 3, _id: starred.rid, pid: 1, status: 0 },
+    ];
+    assert.equal(ratingReady(contest, rows, +contest.endAt), true);
+    assert.equal(finalizedSnapshot(contest, rows, records, 'ranked'), true);
+    assert.equal(finalizedSnapshot(contest, rows, records), false);
+    assert.equal(finalizedSnapshot(contest, rows, [{ ...records[0], status: 0 }, records[1]], 'ranked'), false);
+});
+
 test('snapshot validation blocks rejudging and final verdicts not yet reflected in the journal', () => {
     const accepted = entry(120, 1);
     const row = { uid: 1, attend: 1, journal: [accepted] };

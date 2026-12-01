@@ -67,7 +67,7 @@ async function refresh(domainId: string, c: any) {
             ContestModel.getMultiStatus(domainId, { docId: tdoc.docId,
                 registrationCancelled: { $in: [true, false, null] } }).toArray(),
             RecordModel.getMulti(domainId, { contest: tdoc.docId })
-                .project({ _id: 1, uid: 1, pid: 1, domainId: 1, contest: 1, status: 1, lang: 1, judgeAt: 1 }).toArray(),
+                .project({ _id: 1, uid: 1, pid: 1, domainId: 1, contest: 1, status: 1, lang: 1, judgeAt: 1, submittedAt: 1 }).toArray(),
         ]);
         const ids = [...new Set(statuses.filter((r) => r.attend && !r.registrationCancelled)
             .flatMap((r) => [r.uid, ...(r.members || [])]))];

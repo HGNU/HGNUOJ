@@ -5,6 +5,7 @@ export interface Entry {
     status: number;
     score?: number;
     lang?: string;
+    submittedAt?: Date;
     [key: string]: any;
 }
 
@@ -31,15 +32,39 @@ export const verdicts: Record<number, string> = {
     31: 'FORMAT-ERROR',
 };
 
+export function submissionTime(entry: { submittedAt?: Date, rid?: Entry['rid'], _id?: Entry['rid'] }) {
+    return +(entry.submittedAt ?? (entry.rid ?? entry._id)?.getTimestamp?.());
+}
+
+function compareSubmissions(a: Entry, b: Entry) {
+    return submissionTime(a) - submissionTime(b) || a.rid.toHexString().localeCompare(b.rid.toHexString());
+}
+
+export function firstSolvedBy(rows: { uid: number, unrank?: boolean, detail: Record<number, Entry> }[]) {
+    const first = new Map<number, Entry>();
+    const winners = new Map<number, number>();
+    for (const row of rows) {
+        if (row.unrank) continue;
+        for (const cell of Object.values(row.detail)) {
+            if (cell.status !== 1) continue;
+            const previous = first.get(cell.pid);
+            if (previous && compareSubmissions(previous, cell) <= 0) continue;
+            first.set(cell.pid, cell);
+            winners.set(cell.pid, row.uid);
+        }
+    }
+    return winners;
+}
+
 export function score(tdoc: any, journal: Entry[], cutoff?: Date) {
     const details: Record<number, any> = {};
     const start = +tdoc.beginAt;
     const end = +tdoc.endAt;
     const seen = new Set<string>();
-    const sorted = [...journal].sort((a, b) => a.rid.toHexString().localeCompare(b.rid.toHexString()));
+    const sorted = [...journal].sort(compareSubmissions);
     for (const entry of sorted) {
         const id = entry.rid.toHexString();
-        const stamp = +entry.rid.getTimestamp();
+        const stamp = submissionTime(entry);
         if (seen.has(id) || !tdoc.pids.includes(entry.pid) || stamp < start || stamp >= end) continue;
         seen.add(id);
         if (excludedStatuses.has(entry.status)) continue;
@@ -130,30 +155,30 @@ export function ratingReady(tdoc: any, rows: any[], now = Date.now()) {
     ) { return false; }
     let submitted = false;
     for (const row of rows) {
-        if (!row.attend || row.registrationCancelled) continue;
+        if (!row.attend || row.registrationCancelled || row.unrank) continue;
         for (const entry of row.journal || []) {
-            const stamp = +entry?.rid?.getTimestamp?.();
+            const stamp = submissionTime(entry || {});
             if (!Number.isFinite(stamp)) return false;
             if (!tdoc.pids.includes(entry.pid) || stamp < start || stamp >= end) continue;
             if (!Object.hasOwn(verdicts, entry.status) || pendingStatuses.has(entry.status)) return false;
-            if (!row.unrank && !excludedStatuses.has(entry.status)) submitted = true;
+            if (!excludedStatuses.has(entry.status)) submitted = true;
         }
     }
     return submitted;
 }
 
 /** A rejudge resets the record before its final verdict replaces the journal entry. */
-export function finalizedSnapshot(tdoc: any, rows: any[], records: any[]) {
+export function finalizedSnapshot(tdoc: any, rows: any[], records: any[], scope: 'all' | 'ranked' = 'all') {
     const entries = new Map<string, { pid: number, status: number, uid: number }>();
     const archived = new Set<string>();
     const members = new Set<number>();
     const hex = (id: any) => id?.toHexString?.() || String(id || '');
     const inWindow = (entry: any) => {
-        const stamp = +(entry.rid || entry._id)?.getTimestamp?.();
+        const stamp = submissionTime(entry);
         return Number.isFinite(stamp) && stamp >= +tdoc.beginAt && stamp < +tdoc.endAt && tdoc.pids.includes(entry.pid);
     };
     for (const row of rows) {
-        const active = row.attend && !row.registrationCancelled;
+        const active = row.attend && !row.registrationCancelled && (scope === 'all' || !row.unrank);
         if (active) for (const uid of row.members?.length ? row.members : [row.uid]) members.add(uid);
         for (const entry of row.journal || []) {
             if (!inWindow(entry)) continue;

@@ -138,6 +138,7 @@ export default class RecordModel {
         lang: string, code: string, addTask: boolean,
         args: {
             contest?: ObjectId;
+            submittedAt?: Date;
             input?: string[];
             files?: Record<string, string>;
             hackTarget?: ObjectId;
@@ -145,6 +146,7 @@ export default class RecordModel {
             notify?: boolean;
         } = { type: 'judge' },
     ) {
+        const submittedAt = args.submittedAt ?? new Date();
         const data: RecordDoc = {
             status: STATUS.STATUS_WAITING,
             _id: new ObjectId(),
@@ -166,6 +168,7 @@ export default class RecordModel {
         let isContest = !!args.contest;
         if (args.contest) {
             const activity = await contest.get(domainId, args.contest);
+            if (activity?.rule === 'icpc_domjudge') data.submittedAt = submittedAt;
             if (activity?.rule === 'homework') isContest = false;
         }
         if (args.contest) data.contest = args.contest;

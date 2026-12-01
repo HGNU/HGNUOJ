@@ -552,15 +552,16 @@ export class ProblemSubmitHandler extends ProblemDetailHandler {
             code = code.replace(/\r\n/g, '\n');
             if (code.length > lengthLimit) throw new ValidationError('code');
         }
+        const submittedAt = this.tdoc?.rule === 'icpc_domjudge' && !pretest ? new Date() : undefined;
         const rid = await record.add(
             domainId, this.pdoc.docId, this.user._id, lang, code, true,
-            pretest ? { input, type: 'pretest' } : { contest: tid, files, type: 'judge' },
+            pretest ? { input, type: 'pretest' } : { contest: tid, files, type: 'judge', submittedAt },
         );
         if (!pretest) {
             await Promise.all([
                 problem.inc(domainId, this.pdoc.docId, 'nSubmit', 1),
                 domain.incUserInDomain(domainId, this.user._id, 'nSubmit'),
-                tid && contest.updateStatus(domainId, tid, this.team ?? this.user._id, rid, this.pdoc.docId),
+                tid && contest.updateStatus(domainId, tid, this.team ?? this.user._id, rid, this.pdoc.docId, { submittedAt }),
             ]);
         }
         if (tid && !pretest && !contest.canShowSelfRecord.call(this, this.tdoc)) {

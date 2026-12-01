@@ -128,7 +128,7 @@ export async function createResolverPackage(tdoc: any, freezeMinutes?: string | 
         registrationCancelled: { $in: [true, false, null] },
     }).toArray();
     const records = await RecordModel.getMulti(tdoc.domainId, { contest: tdoc.docId })
-        .project({ _id: 1, uid: 1, pid: 1, status: 1 })
+        .project({ _id: 1, uid: 1, pid: 1, status: 1, submittedAt: 1 })
         .toArray();
     if (!finalizedSnapshot(tdoc, statuses, records)) { throw new Error('评测记录与比赛日志尚未同步，可能仍在重测；请评测完成后再导出'); }
     const ids = [...new Set(statuses.filter((row) => row.attend).flatMap((row) => [row.uid, ...(row.members || [])]))];
