@@ -43,10 +43,12 @@
             busy = false;
         };
     }
-    async function request(body) {
+    async function request(body, query) {
         let response;
         try {
-            response = await fetch(root.dataset.pushApi, {
+            const url = new URL(root.dataset.pushApi, document.baseURI);
+            for (const [key, value] of Object.entries(query || {})) url.searchParams.set(key, value);
+            response = await fetch(url, {
                 method: body ? 'POST' : 'GET',
                 credentials: 'same-origin',
                 headers: { Accept: 'application/json', ...(body ? { 'Content-Type': 'application/json' } : {}) },
@@ -72,7 +74,74 @@
         }
         return result;
     }
-    const sameAccount = (r) => [r.username, String(r.uid)].includes(r.account.trim());
+    const runnerLabel = (r) => `${r.className || '未填写班级'} · ${r.name}`;
+    function runnerPicker(r, index) {
+        const field = element('div', 'balloon-runner-field', '发放员');
+        if (r.uid) {
+            field.append(element('strong', 'balloon-runner-identity', runnerLabel(r)), element('small', '', `${r.username} · UID ${r.uid}`));
+            const change = element('button', 'balloon-text-button', '更换');
+            change.type = 'button';
+            change.onclick = () => {
+                Object.assign(r, { uid: null, query: '', spt: '', hasSpt: false });
+                renderRunners();
+                find(`[data-runner="${index}"] input[type=search]`).focus();
+            };
+            field.append(change);
+            return field;
+        }
+        const input = element('input', 'textbox');
+        input.type = 'search';
+        input.placeholder = '输入发放员姓名';
+        input.setAttribute('aria-label', `第 ${index + 1} 位发放员姓名`);
+        input.autocomplete = 'off';
+        input.maxLength = 100;
+        input.required = true;
+        input.setCustomValidity('请在搜索结果中选择发放员');
+        input.value = r.query || '';
+        const results = element('div', 'balloon-runner-results');
+        field.append(input, results);
+        let timer;
+        let generation = 0;
+        async function search(query, version, after = 0) {
+            if (!field.isConnected || version !== generation) return;
+            try {
+                const { users, next } = await request(null, { q: query, after });
+                if (!field.isConnected || version !== generation) return;
+                for (const profile of users) {
+                    const option = element('button', 'balloon-runner-option', runnerLabel(profile));
+                    option.type = 'button';
+                    option.append(element('small', '', `${profile.username} · UID ${profile.uid}`));
+                    option.onclick = () => {
+                        if (busy) return;
+                        const saved = settings.runners.find((item) => item.uid === profile.uid);
+                        Object.assign(r, profile, { hasSpt: !!saved?.hasSpt, query: '' });
+                        renderRunners();
+                        find(`[data-runner="${index}"] [data-runner-spt]`).focus();
+                    };
+                    results.append(option);
+                }
+                if (next != null) {
+                    const more = element('button', 'balloon-text-button', '更多结果');
+                    more.type = 'button';
+                    more.onclick = () => { more.remove(); search(query, version, next); };
+                    results.append(more);
+                } else if (!results.childElementCount) results.append(element('small', '', '未找到匹配的发放员'));
+            } catch (error) {
+                if (field.isConnected && version === generation) results.append(element('small', '', error.message));
+            }
+        }
+        function queueSearch() {
+            clearTimeout(timer);
+            generation++;
+            r.query = input.value;
+            results.replaceChildren();
+            const query = r.query.trim();
+            if (query) timer = setTimeout(search, 200, query, generation);
+        }
+        input.addEventListener('input', queueSearch);
+        if (input.value) queueSearch();
+        return field;
+    }
     function renderRunners() {
         find('[data-push-empty]').hidden = !!draft.length;
         find('[data-add-runner]').disabled = draft.length >= 20;
@@ -81,19 +150,7 @@
                 const row = element('div', 'balloon-runner-row');
                 row.dataset.runner = String(i);
                 row.append(element('span', 'balloon-runner-order', String(i + 1)));
-                const identity = element('label', 'balloon-runner-field', 'OJ 用户名 / UID');
-                const account = element('input', 'textbox');
-                account.type = 'text';
-                account.required = true;
-                account.maxLength = 100;
-                account.value = r.account;
-                account.dataset.runnerAccount = '';
-                account.placeholder = '输入用户名或 UID';
-                account.setAttribute('aria-label', `第 ${i + 1} 位发放员账号`);
-                identity.append(account);
-                const name = element('small', '', sameAccount(r) ? r.name : '');
-                name.dataset.runnerName = '';
-                identity.append(name);
+                const identity = runnerPicker(r, i);
                 const secret = element('label', 'balloon-runner-field', 'WxPusher SPT');
                 const spt = element('input', 'textbox');
                 spt.type = 'password';
@@ -101,8 +158,9 @@
                 spt.maxLength = 512;
                 spt.value = r.spt || '';
                 spt.dataset.runnerSpt = '';
-                spt.required = !r.hasSpt || !sameAccount(r);
-                spt.placeholder = r.hasSpt && sameAccount(r) ? '已配置，留空保留' : '输入该发放员的 SPT_…';
+                spt.required = !r.hasSpt;
+                spt.disabled = !r.uid;
+                spt.placeholder = r.hasSpt ? '已配置，留空保留' : '输入该发放员的 SPT_…';
                 spt.setAttribute('aria-label', `第 ${i + 1} 位发放员 SPT`);
                 secret.append(spt);
                 const tools = element('div', 'balloon-runner-tools');
@@ -144,13 +202,6 @@
         if (!row || busy) return;
         const item = draft[Number(row.dataset.runner)];
         if (!item) return;
-        if (event.target.matches('[data-runner-account]')) {
-            item.account = event.target.value;
-            const spt = row.querySelector('[data-runner-spt]');
-            spt.required = !item.hasSpt || !sameAccount(item);
-            spt.placeholder = item.hasSpt && sameAccount(item) ? '已配置，留空保留' : '输入该发放员的 SPT_…';
-            row.querySelector('[data-runner-name]').textContent = sameAccount(item) ? item.name : '';
-        }
         if (event.target.matches('[data-runner-spt]')) item.spt = event.target.value;
         if (event.target.matches('[data-runner-active]')) item.active = event.target.checked;
     }
@@ -177,7 +228,7 @@
                 find('[data-push-enabled]').checked = settings.enabled;
                 find('[data-push-base]').value = settings.baseUrl;
                 find('[data-next-runner]').textContent = settings.nextName ? `下一位：${settings.nextName}` : '';
-                draft = settings.runners.map((r) => ({ ...r, account: r.username || String(r.uid), spt: '' }));
+                draft = settings.runners.map((r) => ({ ...r, spt: '' }));
             } catch (e) {
                 feedback('[data-push-error]', e.message);
                 find('[data-next-runner]').textContent = '';
@@ -190,14 +241,14 @@
         if (button.matches('[data-push-close]')) dialog.close();
         if (button.matches('[data-push-action-close]')) actionDialog.close();
         if (button.matches('[data-add-runner]') && draft.length < 20) {
-            draft.push({ account: '', spt: '', active: true, hasSpt: false });
+            draft.push({ uid: null, spt: '', active: true, hasSpt: false });
             renderRunners();
         }
         if (button.matches('[data-runner-test]')) {
             const row = draft[Number(button.closest('[data-runner]').dataset.runner)];
             find('[data-push-error]').hidden = true;
             find('[data-push-notice]').hidden = true;
-            if (row.spt || !sameAccount(row)) {
+            if (row.spt) {
                 feedback('[data-push-error]', '请先保存修改后的账号和 SPT，再发送测试通知');
                 return;
             }
@@ -252,7 +303,7 @@
                 select.replaceChildren(
                     placeholder,
                     ...options.map((r) => {
-                        const o = element('option', '', r.name + (r.active ? '' : '（暂停接收新任务）'));
+                        const o = element('option', '', `${runnerLabel(r)}（${r.username}）${r.active ? '' : ' · 已暂停'}`);
                         o.value = r.uid;
                         return o;
                     }),
@@ -288,7 +339,7 @@
                 revision: settings.revision,
                 enabled: find('[data-push-enabled]').checked,
                 baseUrl: find('[data-push-base]').value.trim(),
-                runners: draft.map((r) => ({ account: r.account.trim(), spt: r.spt, active: r.active })),
+                runners: draft.map((r) => ({ uid: r.uid, spt: r.spt, active: r.active })),
             });
             dialog.close();
             changed('通知设置已保存');
