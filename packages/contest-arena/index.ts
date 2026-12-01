@@ -547,8 +547,8 @@ export class ArenaBaseHandler extends ContestDetailBaseHandler {
                 const participant = participants.get(participantUid);
                 if (participant) return `${participantClass(participantUid, participant.members)}-${participant.name}`;
             }
-            const name = udict[uid]?.name || udict[uid]?.uname || `Team ${uid}`;
-            return `${participantClass(uid)}-${name}`;
+            const authorName = udict[uid]?.name || udict[uid]?.uname || `Team ${uid}`;
+            return `${participantClass(uid)}-${authorName}`;
         };
         const notices = this.tsdoc?.attend ? this.unreadNotices(view === 'jury'
             ? clarifications.filter((item) => item.owner === 0 || contest.isOwnClarification(item, this.mine, this.user._id))
