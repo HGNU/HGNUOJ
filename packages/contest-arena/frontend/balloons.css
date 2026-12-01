@@ -62,4 +62,8 @@
 }
 @media(max-width:360px){#balloon-manager .balloon-heading{flex-wrap:wrap}#balloon-manager .balloon-heading-actions{width:100%;justify-content:flex-start}}
 @media(max-width:767px){.page--arena_balloons .omnibar-toggle{display:none}}
+.balloon-runner-identity{display:block;margin-top:5px;color:#253d52;overflow-wrap:anywhere}
+.balloon-runner-results:not(:empty){display:grid;max-height:12rem;overflow:auto;margin-top:4px;border:1px solid #d6e0e8;border-radius:5px}
+.balloon-runner-option{padding:6px 8px;background:white;color:#253d52;text-align:left;overflow-wrap:anywhere}
+.balloon-runner-option:hover,.balloon-runner-option:focus-visible{background:#edf5fb}
 .balloon-table{min-width:900px}.balloon-location{max-width:145px;overflow-wrap:anywhere}.balloon-location>span,.balloon-location>small{display:block}.balloon-location>small{font-size:11px;margin-top:3px;color:#71889a}@media(max-width:767px){#balloon-manager .balloon-card{grid-template-areas:"pick problem action" "pick team state" "pick location location" "pick class courier" "pick time courier"}.balloon-card-location{grid-area:location;display:flex;flex-wrap:wrap;gap:4px 12px;color:#40667e;font-size:12px}.balloon-card-location>small{font-size:12px;color:#6c8395}}

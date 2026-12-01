@@ -1,6 +1,6 @@
 /* eslint-disable no-await-in-loop -- Dispatch durable assignments in sequence; each job owns its delivery lease. */
 import { randomBytes } from 'crypto';
-import { ContestModel as contest, Context, db, Handler, Logger, ObjectId, PERM,
+import { ContestModel as contest, Context, db, DomainModel as domain, Handler, Logger, ObjectId, PERM,
     UserModel as user, ValidationError } from 'hydrooj';
 import { ContestManagementBaseHandler } from 'hydrooj/src/handler/contest';
 import { pushJobId, pushScope, PushSecrets, sendWxPusher } from './balloon-push-data';
@@ -53,6 +53,27 @@ function nativeCsrf(handler: any) {
     return handler.session.arenaBalloonCsrf;
 }
 
+async function runnerProfile(domainId: string, uid: number) {
+    const u = await user.getById(domainId, uid);
+    if (!u || u._id <= 0 || u.uname === 'Hydro') return null;
+    return { uid: u._id, username: u.uname, name: u.name || u.displayName || u.uname, className: u.class || '' };
+}
+
+async function searchRunners(domainId: string, query: string, after: number) {
+    const pageSize = 20;
+    const name = new RegExp(query.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'), 'i');
+    const [students, aliases, account] = await Promise.all([
+        db.collection('stu.info').find({ name, _id: { $gt: after } }).sort({ _id: 1 }).limit(pageSize + 1).project({ _id: 1 }).toArray(),
+        domain.getMultiUserInDomain(domainId, { displayName: name, uid: { $gt: after } }).sort({ uid: 1 })
+            .limit(pageSize + 1).project({ uid: 1 }).toArray(),
+        user.coll.findOne({ unameLower: query.toLowerCase(), _id: { $gt: after } }, { projection: { _id: 1 } }),
+    ]);
+    const ids = [...new Set<number>([...students.map((s) => s._id), ...aliases.map((s) => s.uid), ...(account ? [account._id] : [])])]
+        .sort((a, b) => a - b);
+    const profiles = await Promise.all(ids.slice(0, pageSize).map((uid) => runnerProfile(domainId, uid)));
+    return { users: profiles.filter((p) => p && name.test(p.name)), next: ids.length > pageSize ? ids[pageSize - 1] : null };
+}
+
 export function installBalloonPush(ctx: Context, assetVersion: string, read: typeof readBalloons) {
     readBalloons = read;
     const synchronizeExpiry = async (tdoc: any) => {
@@ -84,9 +105,18 @@ export function installBalloonPush(ctx: Context, assetVersion: string, read: typ
         }
 
         async get() {
+            if (this.request.query.q !== undefined) {
+                const query = String(this.request.query.q).trim();
+                const after = Number(this.request.query.after || 0);
+                if (!query || query.length > 100 || !Number.isSafeInteger(after) || after < 0) throw new ValidationError('请输入姓名');
+                this.response.body = await searchRunners(this.domain._id, query, after);
+                return;
+            }
             const protocol = this.request.headers['x-forwarded-proto'] === 'https' ? 'https' : this.context.request.protocol || 'http';
-            this.response.body = { ...await balloonPush.publicSettings(pushScope(this.domain._id, String(this.tdoc.docId)),
-                `${protocol}://${this.request.host}`), csrf: nativeCsrf(this) };
+            const scope = pushScope(this.domain._id, String(this.tdoc.docId));
+            const settings = await balloonPush.publicSettings(scope, `${protocol}://${this.request.host}`);
+            const runners = await Promise.all(settings.runners.map(async (r) => ({ ...r, ...await runnerProfile(this.domain._id, r.uid) })));
+            this.response.body = { ...settings, runners, csrf: nativeCsrf(this) };
         }
 
         async postConfigure() {
@@ -95,15 +125,12 @@ export function installBalloonPush(ctx: Context, assetVersion: string, read: typ
             if (!Array.isArray(input.runners) || input.runners.length > 20) throw new ValidationError('最多配置 20 位发放员');
             const runners = [];
             for (const r of input.runners) {
-                if (!r || typeof r.account !== 'string' || r.account.length > 100 || typeof r.active !== 'boolean') {
-                    throw new ValidationError('发放员配置无效');
+                if (!r || !Number.isSafeInteger(r.uid) || r.uid <= 0 || typeof r.active !== 'boolean') {
+                    throw new ValidationError('请按姓名搜索并选择发放员');
                 }
-                const account = r.account.trim();
-                const u = /^\d+$/.test(account) ? await user.getById(this.domain._id, Number(account))
-                    : await user.getByUname(this.domain._id, account);
-                if (!u || u._id <= 0 || u.uname === 'Hydro') throw new ValidationError(`找不到发放员账号：${account}`);
-                runners.push({ uid: u._id, username: u.uname, name: u.name || u.displayName || u.uname,
-                    active: r.active, spt: r.spt });
+                const profile = await runnerProfile(this.domain._id, r.uid);
+                if (!profile) throw new ValidationError(`找不到发放员账号（UID ${r.uid}）`);
+                runners.push({ ...profile, active: r.active, spt: r.spt });
             }
             try {
                 this.response.body = { ok: true, ...await balloonPush.configure(scope, input, runners, this.user._id) };
