@@ -459,6 +459,9 @@ export class ArenaBaseHandler extends ContestDetailBaseHandler {
                 : [];
         const rankRows = buildRows(this.tdoc, tsdocs, frozen && !realtime);
         const first = firstSolvedBy(rankRows);
+        const participantClass = (uid: number, members?: number[]) => [
+            ...new Set((members?.length ? members : [uid]).map((id) => udict[id]?.class).filter(Boolean)),
+        ].join(' / ') || '未填写班级';
         const mapped = (row, own = false) => ({
             uid: row.uid,
             rank: own && frozen && !realtime ? '?' : row.rank,
@@ -468,12 +471,7 @@ export class ArenaBaseHandler extends ContestDetailBaseHandler {
                 || udict[row.uid]?.displayName
                 || udict[row.uid]?.uname
                 || `Team ${row.uid}`, row.unrank),
-            organization:
-                [
-                    ...new Set(
-                        (row.members?.length ? row.members : [row.uid]).map((uid) => udict[uid]?.class).filter(Boolean),
-                    ),
-                ].join(' / ') || '未填写班级',
+            organization: participantClass(row.uid, row.members),
             logo: avatarImage(
                 udict[row.uid]?.avatar ? avatar(udict[row.uid].avatar, 64) : '',
                 udict[row.uid]?.avatar?.startsWith('gravatar:'),
@@ -525,7 +523,7 @@ export class ArenaBaseHandler extends ContestDetailBaseHandler {
             pending: pendingStatuses.has(rdoc.status),
             url: this.link('submission', { rid: hex(rdoc._id) }),
         }));
-        const participantNames = new Map<number, string>();
+        const participants = new Map<number, { name: string, members?: number[] }>();
         const memberParticipants = new Map<number, number>();
         const recordParticipants = new Map<string, number>();
         for (const row of allStatuses) {
@@ -535,7 +533,7 @@ export class ArenaBaseHandler extends ContestDetailBaseHandler {
                 || udict[row.uid]?.displayName
                 || udict[row.uid]?.uname
                 || `Team ${row.uid}`;
-            participantNames.set(row.uid, participantName);
+            participants.set(row.uid, { name: participantName, members: row.members });
             for (const entry of row.journal || []) recordParticipants.set(hex(entry.rid), row.uid);
             if (row.attend && !row.registrationCancelled) {
                 for (const uid of [row.uid, ...(row.members || [])]) memberParticipants.set(uid, row.uid);
@@ -543,8 +541,15 @@ export class ArenaBaseHandler extends ContestDetailBaseHandler {
         }
         const recordParticipant = (rdoc: any) =>
             recordParticipants.get(hex(rdoc._id)) ?? memberParticipants.get(rdoc.uid) ?? rdoc.uid;
-        const senderName = (uid: number, participant?: number) => uid === 0 ? 'Jury'
-            : (participant !== undefined && participantNames.get(participant)) || udict[uid]?.name || udict[uid]?.uname || `Team ${uid}`;
+        const senderName = (uid: number, participantUid?: number) => {
+            if (uid === 0) return 'Jury';
+            if (participantUid !== undefined) {
+                const participant = participants.get(participantUid);
+                if (participant) return `${participantClass(participantUid, participant.members)}-${participant.name}`;
+            }
+            const name = udict[uid]?.name || udict[uid]?.uname || `Team ${uid}`;
+            return `${participantClass(uid)}-${name}`;
+        };
         const notices = this.tsdoc?.attend ? this.unreadNotices(view === 'jury'
             ? clarifications.filter((item) => item.owner === 0 || contest.isOwnClarification(item, this.mine, this.user._id))
             : clarifications) : [];
@@ -708,7 +713,7 @@ export class ArenaBaseHandler extends ContestDetailBaseHandler {
                 id: rawId,
                 label: position >= 0 ? alphabet(position) : `P${rdoc.pid}`,
                 title: pdict[rdoc.pid]?.title,
-                submitter: participantNames.get(owner)
+                submitter: participants.get(owner)?.name
                     || submitter?.name || submitter?.displayName || submitter?.uname || String(rdoc.uid),
                 class: submitter?.class || '',
                 code: rdoc.code || '',
@@ -755,7 +760,7 @@ export class ArenaBaseHandler extends ContestDetailBaseHandler {
                 tabs: ['all', 'unjudged', 'judging'].map((key) => ({ key, url: href({ show: key, page: 1 }) })),
                 teams: allStatuses.filter((row) => row.attend || (row.registrationCancelled && row.journal?.length)).map((row) => ({
                     id: String(row.uid),
-                    name: (participantNames.get(row.uid) || String(row.uid)) + (row.registrationCancelled ? '（已取消报名）' : ''),
+                    name: (participants.get(row.uid)?.name || String(row.uid)) + (row.registrationCancelled ? '（已取消报名）' : ''),
                     class: (row.members?.length ? row.members : [row.uid])
                         .map((uid) => udict[uid]?.class).filter(Boolean).join(' / '),
                 })),
@@ -766,7 +771,7 @@ export class ArenaBaseHandler extends ContestDetailBaseHandler {
                     return {
                         id: hex(rdoc._id), number: rdoc.migration?.submissionId || hex(rdoc._id).slice(-6),
                         time: contestTime(rdoc._id.getTimestamp(), this.tdoc.beginAt),
-                        team: participantNames.get(recordParticipant(rdoc)) || udict[rdoc.uid]?.name || udict[rdoc.uid]?.uname || String(rdoc.uid),
+                        team: participants.get(recordParticipant(rdoc))?.name || udict[rdoc.uid]?.name || udict[rdoc.uid]?.uname || String(rdoc.uid),
                         username: udict[rdoc.uid]?.uname || String(rdoc.uid), class: udict[rdoc.uid]?.class || '',
                         label: item?.label || `P${rdoc.pid}`, color: item?.color, textColor: item?.textColor,
                         problem: item?.url || '', language: rdoc.lang, status: rdoc.status,
@@ -781,7 +786,7 @@ export class ArenaBaseHandler extends ContestDetailBaseHandler {
                 await record.getMulti(this.domainId, { contest: this.tid }).sort({ _id: -1 }).limit(100).toArray()
             ).map((rdoc) => ({
                 id: hex(rdoc._id),
-                team: participantNames.get(recordParticipant(rdoc)) || udict[rdoc.uid]?.uname || String(rdoc.uid),
+                team: participants.get(recordParticipant(rdoc))?.name || udict[rdoc.uid]?.uname || String(rdoc.uid),
                 label: alphabet(this.tdoc.pids.indexOf(rdoc.pid)),
                 verdict: verdicts[rdoc.status] || 'JUDGE-ERROR',
                 status: rdoc.status,
