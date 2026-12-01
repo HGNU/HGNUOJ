@@ -97,7 +97,17 @@
           <button type="button" class="btn btn-outline-secondary btn-sm" data-clear-filters>Clear</button>
         </div>
       </details>
-      <div class="scoreboard-tools"><span class="team-count" data-team-count>{{ arena.rows|length }} teams</span><label class="auto-refresh"><input type="checkbox" data-auto-refresh checked> Auto refresh</label><button type="button" class="btn btn-outline-secondary btn-sm" data-refresh title="Refresh scoreboard"><svg><use href="#i-refresh"/></svg><span class="sr-only">Refresh</span></button>{% if arena.jury %}<a class="btn btn-outline-secondary btn-sm" href="{{ arena.links.scoreboard }}{{ '' if arena.realtime else '?realtime=1' }}">{{ 'Public scoreboard' if arena.realtime else 'Jury scoreboard' }}</a>{% endif %}</div>
+      <div class="scoreboard-tools">
+        {% if arena.jury %}
+        <details class="scoreboard-export"><summary class="btn btn-outline-secondary btn-sm"><svg><use href="#i-pdf"/></svg> 导出 PDF<span class="caret"></span></summary>
+          <div class="scoreboard-export-menu">
+            <a href="{{ arena.links.scoreboard }}?pdf=official{{ '&realtime=1' if arena.realtime }}">正式参赛榜单</a>
+            <a href="{{ arena.links.scoreboard }}?pdf=all{{ '&realtime=1' if arena.realtime }}">完整榜单（含打星）</a>
+          </div>
+        </details>
+        {% endif %}
+        <span class="team-count" data-team-count>{{ arena.rows|length }} teams</span><label class="auto-refresh"><input type="checkbox" data-auto-refresh checked> Auto refresh</label><button type="button" class="btn btn-outline-secondary btn-sm" data-refresh title="Refresh scoreboard"><svg><use href="#i-refresh"/></svg><span class="sr-only">Refresh</span></button>{% if arena.jury %}<a class="btn btn-outline-secondary btn-sm" href="{{ arena.links.scoreboard }}{{ '' if arena.realtime else '?realtime=1' }}">{{ 'Public scoreboard' if arena.realtime else 'Jury scoreboard' }}</a>{% endif %}
+      </div>
     </div>
     <div data-arena-live="scoreboard">{% include "arena/scoreboard.html" %}</div>
   {% elif arena.view == 'problems' %}
