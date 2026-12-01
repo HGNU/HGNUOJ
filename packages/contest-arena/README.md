@@ -87,10 +87,11 @@ a nonblocking dialog, so the contest clock and progress continue while it is ope
 Contest descriptions may be left blank in the ordinary contest editor.
 
 Jury broadcasts and private jury replies produce unread alerts across the team
-interface, independently of desktop notification permission. Opening a message
+interface. Participant pages check for unread jury messages on load and every
+20 seconds, including in background tabs with desktop notifications turned off. Opening a message
 or marking messages read acknowledges them in the session. Desktop notification
 opt-in is retained per account/contest, with explicit permission errors and
-deduplicated message notifications, including polling while the tab is hidden.
+deduplicated message notifications.
 
 Server-side scope checks bind all pages to domain/contest/participant identity.
 Public and jury scoreboards use separate projections. In-contest submission
