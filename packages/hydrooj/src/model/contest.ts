@@ -246,7 +246,9 @@ const acm = buildContestRule({
                     value,
                     hover: accept ? formatSeconds(doc.time) : '',
                     raw: doc.rid,
-                    style: accept && doc.rid.getTimestamp().getTime() === meta?.first?.[pid]
+                    style: accept && (meta?.firstSolvedBy
+                        ? meta.firstSolvedBy.get(pid) === tsdoc.uid
+                        : doc.rid.getTimestamp().getTime() === meta?.first?.[pid])
                         ? 'background-color: rgb(217, 240, 199);'
                         : undefined,
                 });
@@ -988,18 +990,19 @@ export async function updateStatus(
         score = 0,
         subtasks,
         lang,
-    }: { status?: STATUS, score?: number, subtasks?: Record<number, SubtaskResult>, lang?: string } = {},
+        submittedAt,
+    }: { status?: STATUS, score?: number, subtasks?: Record<number, SubtaskResult>, lang?: string, submittedAt?: Date } = {},
 ) {
     const tdoc = await get(domainId, tid);
     const onsite = tdoc.rule === 'icpc_domjudge';
-    const submittedAt = +rid.getTimestamp();
-    const inWindow = !onsite || (tdoc.pids.includes(pid) && submittedAt >= +tdoc.beginAt && submittedAt < +tdoc.endAt);
+    const stamp = +(submittedAt ?? rid.getTimestamp());
+    const inWindow = !onsite || (tdoc.pids.includes(pid) && stamp >= +tdoc.beginAt && stamp < +tdoc.endAt);
     // A pre-freeze submission can finish judging after the public scoreboard freezes.
-    const balloonVisible = !isLocked(tdoc) || (onsite && submittedAt < +tdoc.lockAt);
+    const balloonVisible = !isLocked(tdoc) || (onsite && stamp < +tdoc.lockAt);
     if (tdoc.balloon?.[pid] && !tdoc.balloonDisabled && inWindow && balloonVisible && status === STATUS.STATUS_ACCEPTED
         && !(await getStatus(domainId, tid, uid))?.registrationCancelled) await addBalloon(domainId, tid, uid, rid, pid);
     const tsdoc = await document.revPushStatus(tdoc.domainId, document.TYPE_CONTEST, tdoc.docId, uid, 'journal', {
-        rid, pid, status, score, subtasks, lang,
+        rid, pid, status, score, subtasks, lang, ...(onsite && submittedAt ? { submittedAt } : {}),
     }, 'rid');
     const journal = _getStatusJournal(tsdoc);
     const stats = RULES[tdoc.rule].stat(tdoc, journal);

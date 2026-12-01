@@ -1,7 +1,7 @@
 import { createHash } from 'crypto';
 import { contestEntities, resolverTeamId } from './contest-data';
 import { relativeTime, resolverJudgements } from './resolver';
-import { excludedStatuses, pendingStatuses } from './scoring';
+import { excludedStatuses, firstSolvedBy, pendingStatuses, submissionTime } from './scoring';
 
 export interface FeedObject {
     type: string;
@@ -54,8 +54,9 @@ export function buildLiveData(
     }
     const submissions: any[] = []; const judgements: any[] = [];
     const languageIds = new Set<string>(); const seen = new Set<string>();
-    for (const record of [...records].sort((a, b) => hex(a._id).localeCompare(hex(b._id)))) {
-        const id = hex(record._id); const stamp = +record._id?.getTimestamp?.();
+    const ordered = [...records].sort((a, b) => submissionTime(a) - submissionTime(b) || hex(a._id).localeCompare(hex(b._id)));
+    for (const record of ordered) {
+        const id = hex(record._id); const stamp = submissionTime(record);
         if (before || !/^[a-f0-9]{24}$/.test(id) || seen.has(id) || archived.has(id)
             || String(record.contest) !== cid || record.domainId !== tdoc.domainId
             || !tdoc.pids.includes(record.pid) || !Number.isFinite(stamp) || stamp < start || stamp >= end || stamp > +now) continue;
@@ -71,7 +72,7 @@ export function buildLiveData(
         const lang = record.lang || 'unknown';
         if (!/^[a-zA-Z0-9_.+-]+$/.test(lang)) throw new Error('无效的语言标识');
         languageIds.add(lang);
-        row.journal.push({ rid: record._id, pid: record.pid, status: hidden ? 0 : record.status, lang });
+        row.journal.push({ rid: record._id, submittedAt: record.submittedAt, pid: record.pid, status: hidden ? 0 : record.status, lang });
         submissions.push({ id, team_id: resolverTeamId(uid), problem_id: String(record.pid), language_id: lang,
             time: new Date(stamp).toISOString(), contest_time: relativeTime(stamp - start) });
         // A submission without a judgement is queued in the ICPC model. Hydro does not
@@ -115,12 +116,7 @@ export function buildLiveData(
         }
     }
     objects.push({ type: 'state', data: state });
-    const first = new Map<number, number>();
-    for (const row of entities.rows.filter((r) => !r.unrank)) {
-        for (const [pid, cell] of Object.entries<any>(row.detail)) {
-            if (cell.status === 1) first.set(+pid, Math.min(first.get(+pid) ?? Infinity, +cell.rid.getTimestamp()));
-        }
-    }
+    const first = firstSolvedBy(entities.rows);
     const scoreboard = { time: now.toISOString(), contest_time: relativeTime(Math.max(0, +now - start)), state,
         rows: entities.rows.filter((r) => !r.unrank).map((row) => ({ rank: row.rank, team_id: resolverTeamId(row.uid),
             score: { num_solved: row.accept, total_time: row.time / 60 },
@@ -128,7 +124,7 @@ export function buildLiveData(
                 const cell = row.detail[pid];
                 return { problem_id: String(pid), num_judged: cell?.attempts || 0, num_pending: cell?.npending || 0,
                     solved: cell?.status === 1, ...(cell?.status === 1 ? { time: cell.real / 60,
-                        first_to_solve: +cell.rid.getTimestamp() === first.get(pid) } : {}) };
+                        first_to_solve: first.get(pid) === row.uid } : {}) };
             }) })) };
     // Normal clock, freeze, thaw and roster transitions are ordinary deltas. Resetting the
     // official client's history after judgement deletions can leave its cached ranks stale.

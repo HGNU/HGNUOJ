@@ -147,6 +147,14 @@ test('fastest-solving awards use the first official accepted submission, includi
     assert.equal(data.events.filter((item) => item.type === 'awards').length, 5);
 });
 
+test('Resolver awards and exported times use the original submission milliseconds', () => {
+    const a = { ...entry(60), submittedAt: new Date(+start + 60850) };
+    const b = { ...entry(60), submittedAt: new Date(+start + 60120) };
+    const data = build([{ uid: 1, attend: 1, journal: [a] }, { uid: 2, attend: 1, journal: [b] }]);
+    assert.deepEqual(data.collections.awards.find((item) => item.id === 'first-to-solve-1').team_ids, ['team-2']);
+    assert.deepEqual(data.collections.submissions.map((s) => s.contest_time), ['0:01:00.120', '0:01:00.850']);
+});
+
 test('rejudged failures, wrong answers and out-of-window solutions cannot win fastest-solving awards', () => {
     const earlier = entry(60, 2);
     const later = entry(120);

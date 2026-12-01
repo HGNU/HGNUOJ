@@ -37,7 +37,9 @@ import { allowedLanguageIds, problemLimits, statementPdf } from './problem';
 import { resolverFreeze } from './resolver';
 import { createResolverPackage } from './resolver-package';
 import { avatarImage, badgeTextColor, medalCounts, medalFor, summarize } from './scoreboard';
-import { excludedStatuses, finalizedSnapshot, pendingStatuses, ranked, ratingReady, score, stats, verdicts } from './scoring';
+import {
+    excludedStatuses, finalizedSnapshot, firstSolvedBy, pendingStatuses, ranked, ratingReady, score, stats, submissionTime, verdicts,
+} from './scoring';
 import { submissionResult } from './submission';
 
 export const name = 'contest-arena';
@@ -85,7 +87,7 @@ const enabled = (tdoc: any) => tdoc.rule === RULE;
 function buildRows(tdoc: any, tsdocs: any[], frozen: boolean) {
     return ranked(
         tsdocs
-            .filter((row) => row.attend)
+            .filter((row) => row.attend && !row.registrationCancelled)
             .map((row) => ({
                 ...row,
                 ...score(tdoc, row.journal || [], frozen ? tdoc.lockAt : undefined),
@@ -122,9 +124,9 @@ function installRule(ctx: Context) {
                 if (!ratingReady(tdoc, rows, +now)) return false;
                 const records = await record
                     .getMulti(tdoc.domainId, { contest: tdoc.docId })
-                    .project({ _id: 1, uid: 1, pid: 1, status: 1 })
+                    .project({ _id: 1, uid: 1, pid: 1, status: 1, submittedAt: 1 })
                     .toArray();
-                return finalizedSnapshot(tdoc, rows, records);
+                return finalizedSnapshot(tdoc, rows, records, 'ranked');
             },
             async ranked(tdoc, cursor) {
                 return buildRows(tdoc, await cursor.toArray(), contest.isLocked(tdoc))
@@ -139,19 +141,14 @@ function installRule(ctx: Context) {
                 for (const row of rows) {
                     if (row.members?.length && udict[row.uid]) (udict[row.uid] as any).teamMembers = row.members;
                 }
-                const first = {};
-                for (const row of rows) {
-                    for (const [pid, cell] of Object.entries<any>(row.detail)) {
-                        if (cell.status === 1) first[pid] = Math.min(first[pid] ?? Infinity, +cell.rid.getTimestamp());
-                    }
-                }
+                const first = firstSolvedBy(rows);
                 const header = await base.scoreboardHeader(config, translate, tdoc, pdict);
                 const body = [];
                 for (const row of rows) {
                     // The inherited row renderer also updates per-problem summary counts.
                     // Keep its journal on the same inclusive freeze boundary as the cells.
                     const journal = (row.journal || []).filter((entry) => {
-                        const stamp = +entry.rid.getTimestamp();
+                        const stamp = submissionTime(entry);
                         return stamp >= +tdoc.beginAt && stamp < +tdoc.endAt && (!config.lockAt || stamp < +config.lockAt)
                             && entry.status !== 7 && !excludedStatuses.has(entry.status);
                     });
@@ -164,7 +161,7 @@ function installRule(ctx: Context) {
                             udict[row.uid],
                             row.rank === '*' ? 0 : row.rank,
                             { ...row, journal, display: row.detail },
-                            { first },
+                            { firstSolvedBy: first },
                         ),
                     );
                 }
@@ -459,12 +456,7 @@ export class ArenaBaseHandler extends ContestDetailBaseHandler {
                 })
                 : [];
         const rankRows = buildRows(this.tdoc, tsdocs, frozen && !realtime);
-        const first = {};
-        for (const row of rankRows) {
-            for (const [pid, cell] of Object.entries<any>(row.detail)) {
-                if (cell.status === 1) first[pid] = Math.min(first[pid] ?? Infinity, +cell.rid.getTimestamp());
-            }
-        }
+        const first = firstSolvedBy(rankRows);
         const mapped = (row, own = false) => ({
             uid: row.uid,
             rank: own && frozen && !realtime ? '?' : row.rank,
@@ -501,7 +493,7 @@ export class ArenaBaseHandler extends ContestDetailBaseHandler {
                     attempts: cell.naccept || 0,
                     submissions: (cell.naccept || 0) + Number(correct),
                     time: correct ? Math.floor(cell.real / 60) : null,
-                    first: correct && +cell.rid.getTimestamp() === first[p.pid],
+                    first: correct && first.get(p.pid) === row.uid,
                     state: correct ? 'correct' : pending ? 'pending' : cell.naccept ? 'incorrect' : 'untried',
                     url: (row.uid === this.mine || this.jury) && cell.rid ? this.link('submission', { rid: hex(cell.rid) }) : '',
                 };

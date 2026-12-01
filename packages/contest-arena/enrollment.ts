@@ -94,20 +94,30 @@ export async function modeFor(uid: number) {
         if (doc.pendingUntil > now) continue;
         await modes.deleteOne({ _id: doc._id });
     }
-    if (valid.length) return selectActiveMode(valid);
+    if (valid.some((candidate) => candidate.active)) return selectActiveMode(valid);
     // Rule conversions and pre-existing registrations may not have a materialized binding yet.
     // Resolve from the authoritative registration instead of silently letting the account escape.
-    const entries = await statuses
-        .find({
+    const entries = await statuses.aggregate([
+        { $match: {
             docType: 30,
             attend: 1,
             registrationCancelled: { $ne: true },
             arenaMode: { $ne: 'released' },
             $or: [{ uid }, { members: uid }],
-        })
-        .sort({ docId: -1 })
-        .toArray();
-    const recovered: NonNullable<Awaited<ReturnType<typeof resolveBinding>>>[] = [];
+        } },
+        { $project: { uid: 1, docId: 1, domainId: 1 } },
+        // A future binding can coexist with years of completed registrations.
+        // Narrow the fallback to upcoming or running onsite contests in one query.
+        { $lookup: {
+            from: db.collection('document').collectionName, let: { domain: '$domainId', contest: '$docId' },
+            pipeline: [
+                { $match: { docType: 30, rule: ONSITE_RULE, endAt: { $gt: now },
+                    $expr: { $and: [{ $eq: ['$domainId', '$$domain'] }, { $eq: ['$docId', '$$contest'] }] } } },
+                { $project: { _id: 1 } },
+            ], as: 'onsite',
+        } },
+        { $match: { 'onsite.0': { $exists: true } } },
+    ]).toArray();
     for (const status of entries) {
         const key = modeKey(uid, status.domainId, status.docId);
         if (seen.has(key)) continue;
@@ -120,9 +130,9 @@ export async function modeFor(uid: number) {
         } catch (error) {
             if (error?.code !== 11000) throw error;
         }
-        recovered.push(current);
+        valid.push(current);
     }
-    return selectActiveMode(recovered);
+    return selectActiveMode(valid);
 }
 
 async function checkNoOverlap(uid: number, udoc: any, targetTdoc: any, targetParticipantUid: number) {
