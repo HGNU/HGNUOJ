@@ -5,8 +5,13 @@
   "main": "index.ts",
   "license": "AGPL-3.0-only",
   "dependencies": {
+    "@embedpdf/fonts-sc": "1.0.0",
     "exceljs": "4.4.0",
+    "pdfkit": "0.21.0",
     "sharp": "0.34.5"
+  },
+  "devDependencies": {
+    "@types/pdfkit": "0.17.7"
   },
   "peerDependencies": {
     "@hydrooj/ui-default": "workspace:^",

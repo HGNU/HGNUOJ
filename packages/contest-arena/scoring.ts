@@ -128,6 +128,12 @@ export function ranked(rows: any[]) {
     });
 }
 
+export function buildRows(tdoc: any, statuses: any[], frozen: boolean, scope: 'all' | 'official' = 'all') {
+    return ranked(statuses
+        .filter((row) => row.attend && !row.registrationCancelled && (scope === 'all' || !row.unrank))
+        .map((row) => ({ ...row, ...score(tdoc, row.journal || [], frozen ? tdoc.lockAt : undefined) })));
+}
+
 export function stats(tdoc: any, journal: Entry[]) {
     const full = score(tdoc, journal);
     const frozen = tdoc.lockAt && !tdoc.unlocked && +tdoc.lockAt <= Date.now();
