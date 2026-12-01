@@ -244,7 +244,7 @@ class UserLogoutHandler extends Handler {
 function normalizeRegistrationEmail(value?: string) {
     const mail = typeof value === 'string' ? value.trim() : '';
     if (!/^[\w.+-]+@qq\.com$/i.test(mail)) throw new ValidationError('mail', null, '注册请使用 @qq.com 邮箱');
-    return mail.slice(0, mail.indexOf('@')) + '@qq.com';
+    return `${mail.slice(0, mail.indexOf('@'))}@qq.com`;
 }
 
 export class UserRegisterHandler extends Handler {
