@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-const { ranked, score, ratingReady, finalizedSnapshot }: typeof import('./scoring') = await import(
+const { buildRows, firstSolvedBy, ranked, score, ratingReady, finalizedSnapshot }: typeof import('./scoring') = await import(
     new URL('./scoring.ts', import.meta.url).href
 );
 
@@ -12,6 +12,25 @@ function entry(seconds: number, status: number, pid = 1) {
     const rid = { getTimestamp: () => new Date(+start + seconds * 1000), toHexString: () => id };
     return { rid, status, pid, score: status === 1 ? 100 : 0 };
 }
+
+test('scoped standings recompute tied ranks and first solves, respecting freeze and cancellation', () => {
+    const rows = [
+        { uid: 7, unrank: true, attend: 1, journal: [entry(30, 1), entry(180, 1, 2)] },
+        { uid: 3, attend: 1, journal: [entry(60, 1)] },
+        { uid: 4, attend: 1, journal: [entry(60, 1)] },
+        { uid: 1, attend: 1, registrationCancelled: true, journal: [entry(5, 1)] },
+    ];
+    const tdoc = { ...contest, lockAt: new Date(+start + 120000) };
+    const full = buildRows(tdoc, rows, true);
+    const official = buildRows(tdoc, rows, true, 'official');
+    assert.deepEqual(full.map((row) => [row.uid, row.rank]), [[7, 1], [3, 2], [4, 2]]);
+    assert.deepEqual(official.map((row) => [row.uid, row.rank]), [[3, 1], [4, 1]]);
+    assert.equal(firstSolvedBy(full).get(1), 7);
+    assert.equal(firstSolvedBy(official).get(1), 3);
+    assert.equal(firstSolvedBy(full).has(2), false);
+    assert.equal(full[0].detail[2].npending, 1);
+    assert.equal(firstSolvedBy(buildRows(tdoc, rows, false)).get(2), 7);
+});
 
 test('minute precision, wrong penalty, CE and system/pending exclusions', () => {
     const result = score(contest, [entry(30, 7), entry(50, 2), entry(60, 8), entry(100, 0), entry(125, 1)]);

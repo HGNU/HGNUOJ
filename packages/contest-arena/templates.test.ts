@@ -27,6 +27,22 @@ test('PDF statements open in another tab from both problem cards and scoreboard 
     }
 });
 
+test('scoreboard PDF links are visible only to the jury and preserve the selected standings', () => {
+    const env = new nunjucks.Environment(new nunjucks.FileSystemLoader(fileURLToPath(new URL('./templates/', import.meta.url))));
+    env.addFilter('json', (value) => JSON.stringify(value));
+    const arena = { view: 'scoreboard', links: { scoreboard: '/standings' }, problems: [], rows: [] };
+    for (const role of [{ publicInterface: true }, { participant: true }]) {
+        const html = env.render('arena_page.html', { arena: { ...arena, ...role } });
+        assert.doesNotMatch(html, /class="scoreboard-export"|\?pdf=/);
+    }
+    for (const realtime of [false, true]) {
+        const html = env.render('arena_page.html', { arena: { ...arena, jury: true, realtime } });
+        for (const scope of ['official', 'all']) {
+            assert(html.includes(`href="/standings?pdf=${scope}${realtime ? '&amp;realtime=1' : ''}"`));
+        }
+    }
+});
+
 test('the Problemset heading exposes the separately selected combined PDF only when available', () => {
     const env = new nunjucks.Environment(new nunjucks.FileSystemLoader(fileURLToPath(new URL('./templates/', import.meta.url))));
     const arena = { view: 'problems', title: 'Training', links: {}, problems: [], statement: '/contest/arena/statement' };
