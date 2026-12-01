@@ -32,20 +32,45 @@ describe('App', () => {
         console.log('Application inited in %d ms', Date.now() - init);
     }, { timeout: 30000 });
 
-    const routes = ['/', '/p', '/contest', '/homework', '/user/1', '/training'];
+    const routes = ['/', '/p', '/contest', '/homework', '/user/1'];
     for (const route of routes) {
         // eslint-disable-next-line ts/no-loop-func
         it(`GET ${route}`, () => agent.get(route).expect(200));
     }
+
+    it('Redirect anonymous training visitors to login', () => agent.get('/training').expect(302).expect('Location', /\/login(?:\?|$)/));
 
     it('API user', async () => {
         await agent.get('/api/user?args={"id":1}&projection=uname').expect({ uname: 'Hydro' });
         await agent.get('/api/user?args={"id":2}&projection=uname').expect(null);
     });
 
+    it('Reject non-QQ addresses at registration', async () => {
+        for (const mail of ['test@example.com', 'test@qq.com.example.com', 'test@sub.qq.com']) {
+            // eslint-disable-next-line no-await-in-loop
+            await agent.post('/register').send({ mail }).expect(403);
+        }
+    });
+
+    it('Reject an outstanding registration link for a non-QQ address', async () => {
+        const { TokenModel } = require('hydrooj');
+        const mail = 'legacy@example.com';
+        const [code] = await TokenModel.add(TokenModel.TYPE_REGISTRATION, 60, {
+            mail, identity: { provider: 'mail', platform: 'mail', id: mail },
+        });
+        try {
+            await agent.get(`/register/${code}`).expect(403);
+            await agent.post(`/register/${code}`)
+                .send({ ...Root, uname: Root.username, verifyPassword: Root.password, mail: 'substitute@qq.com' })
+                .expect(403);
+        } finally {
+            await TokenModel.del(code, TokenModel.TYPE_REGISTRATION);
+        }
+    });
+
     it('Create User', async () => {
         const redirect = await agent.post('/register')
-            .send({ mail: 'test@example.com' })
+            .send({ mail: 'test@QQ.COM' })
             .expect(302)
             .then((res) => res.headers.location);
         await agent.post(redirect)
@@ -65,11 +90,13 @@ describe('App', () => {
         await agent.get('/api/user?args={"id":2}&projection=uname').expect({ uname: 'root' });
     });
 
+    it('Open training after login', () => agent.get('/training').expect(200));
+
     // TODO add more tests
 
     const results: Record<string, autocannon.Result> = {};
     if (process.env.BENCHMARK) {
-        for (const route of routes) {
+        for (const route of [...routes, '/training']) {
             it(`Performance test ${route}`, { timeout: 60000 }, async () => {
                 const result = await autocannon({ url: `http://localhost:8888${route}` });
                 assert(result.errors === 0, `test ${route} returns errors`);

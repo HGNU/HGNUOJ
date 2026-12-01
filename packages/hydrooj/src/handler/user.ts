@@ -3,7 +3,6 @@ import { isoBase64URL } from '@simplewebauthn/server/helpers';
 import moment from 'moment-timezone';
 import { Binary } from 'mongodb';
 import Schema from 'schemastery';
-import { randomstring } from '@hydrooj/utils';
 import type { Context } from '../context';
 import {
     AuthOperationError, BadRequestError, BlacklistedError, BuiltinLoginError,
@@ -242,7 +241,12 @@ class UserLogoutHandler extends Handler {
     }
 }
 
-// rename to RegisterSendMailHandler
+function normalizeRegistrationEmail(value?: string) {
+    const mail = typeof value === 'string' ? value.trim() : '';
+    if (!/^[\w.+-]+@qq\.com$/i.test(mail)) throw new ValidationError('mail', null, '注册请使用 @qq.com 邮箱');
+    return `${mail.slice(0, mail.indexOf('@'))}@qq.com`;
+}
+
 export class UserRegisterHandler extends Handler {
     noCheckPermView = true;
     async prepare() {
@@ -254,7 +258,8 @@ export class UserRegisterHandler extends Handler {
     }
 
     @post('mail', Types.Email)
-    async post({ }, mail: string) {
+    async post({ }, address: string) {
+        const mail = normalizeRegistrationEmail(address);
         if (await user.getByEmail('system', mail)) throw new UserAlreadyExistError(mail);
         const mailDomain = mail.split('@')[1];
         if (await BlackListModel.get(`mail::${mailDomain}`)) throw new BlacklistedError(mailDomain);
@@ -303,6 +308,7 @@ class UserRegisterWithCodeHandler extends Handler {
             await this.limitRate('user_register_with_code', 60, 5);
             throw new InvalidTokenError(token.TYPE_TEXTS[token.TYPE_REGISTRATION], code);
         }
+        this.tdoc.mail = normalizeRegistrationEmail(this.tdoc.mail);
     }
 
     async get() {
@@ -339,14 +345,13 @@ class UserRegisterWithCodeHandler extends Handler {
         if (!Types.Username[1](uname)) throw new ValidationError('uname');
         if (password !== verify) throw new VerifyPasswordError();
         if (await student.getStuInfoByStuId(stuid)) throw new UserAlreadyExistError(stuid);
-        const randomEmail = `${randomstring(12)}@invalid.local`; // some random email to remove in the future
-        const uid = await student.createAccount(this.tdoc.mail || randomEmail, uname, password, {
+        const uid = await student.createAccount(this.tdoc.mail, uname, password, {
             class: stuclass, name: stuname, stuid,
         }, this.request.ip);
         await token.del(code, token.TYPE_REGISTRATION);
-        const [id, mailDomain] = (this.tdoc.mail || randomEmail).split('@');
+        const [id] = this.tdoc.mail.split('@');
         const $set: any = this.tdoc.set || {};
-        if (mailDomain === 'qq.com' && !Number.isNaN(+id)) {
+        if (/^\d+$/.test(id)) {
             $set.avatar = `qq:${id}`;
             $set.qq = `${id}`;
         }
@@ -525,7 +530,7 @@ class OauthCallbackHandler extends Handler {
             delete this.session.oauthRedirect;
             return;
         }
-        const udoc = await user.getByEmail('system', r.email);
+        const udoc = r.email ? await user.getByEmail('system', r.email) : null;
         if (udoc) {
             await Promise.all(ids.map((i) => this.ctx.oauth.set(args.type, i, udoc._id)));
             await successfulAuth.call(this, udoc);
@@ -537,7 +542,8 @@ class OauthCallbackHandler extends Handler {
         this.checkPriv(PRIV.PRIV_REGISTER_USER);
         let username = '';
         r.uname ||= [];
-        const mailDomain = r.email.split('@')[1];
+        const mail = normalizeRegistrationEmail(r.email);
+        const mailDomain = mail.split('@')[1];
         if (await BlackListModel.get(`mail::${mailDomain}`)) throw new BlacklistedError(mailDomain);
         for (const uname of r.uname) {
             // eslint-disable-next-line no-await-in-loop
@@ -555,7 +561,7 @@ class OauthCallbackHandler extends Handler {
             token.TYPE_REGISTRATION,
             system.get('session.unsaved_expire_seconds'),
             {
-                mail: r.email,
+                mail,
                 username,
                 redirect: this.domain.registerRedirect,
                 set,

@@ -8,8 +8,9 @@
     <form method="POST" captcha>
       <div class="row"><div class="columns">
         <label class="inverse material textbox">
-          {{ _('Email') }}
-          <input name="mail" type="text" autofocus>
+          QQ 邮箱
+          <input name="mail" type="email" autocomplete="email" required autofocus
+                 pattern="[\w.+\-]+@[qQ][qQ]\.[cC][oO][mM]" placeholder="123456789@qq.com" title="请输入 @qq.com 邮箱">
         </label>
       </div></div>
       <div class="row"><div class="columns">
