@@ -102,24 +102,25 @@
         field.append(input, results);
         let timer;
         let generation = 0;
+        function selectRunner(profile) {
+            if (busy) return;
+            const saved = settings.runners.find((item) => item.uid === profile.uid);
+            Object.assign(r, profile, { hasSpt: !!saved?.hasSpt, query: '' });
+            redraw();
+            find(`[data-runner="${index}"] [data-runner-spt]`).focus();
+        }
         async function search(query, version, after = 0) {
             if (!field.isConnected || version !== generation) return;
             try {
                 const { users, next } = await request(null, { q: query, after });
                 if (!field.isConnected || version !== generation) return;
-                users.forEach((profile) => {
+                for (const profile of users) {
                     const option = element('button', 'balloon-runner-option', runnerLabel(profile));
                     option.type = 'button';
                     option.append(element('small', '', `${profile.username} · UID ${profile.uid}`));
-                    option.onclick = () => {
-                        if (busy) return;
-                        const saved = settings.runners.find((item) => item.uid === profile.uid);
-                        Object.assign(r, profile, { hasSpt: !!saved?.hasSpt, query: '' });
-                        redraw();
-                        find(`[data-runner="${index}"] [data-runner-spt]`).focus();
-                    };
+                    option.onclick = () => selectRunner(profile);
                     results.append(option);
-                });
+                }
                 if (next != null) {
                     const more = element('button', 'balloon-text-button', '更多结果');
                     more.type = 'button';
