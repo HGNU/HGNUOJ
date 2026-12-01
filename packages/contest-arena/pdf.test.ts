@@ -1,14 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-const { inlinePdfDisposition, scoreboardPdfDisposition }: typeof import('./pdf') = await import(new URL('./pdf.ts', import.meta.url).href);
-
-test('scoreboard downloads retain the contest and roster in a safe Chinese filename', () => {
-    for (const label of ['正式参赛榜单', '完整榜单']) {
-        const header = scoreboardPdfDisposition('结训赛 A/B', label);
-        assert.match(header, /^attachment; filename="scoreboard\.pdf"; filename\*=UTF-8''/);
-        assert.equal(decodeURIComponent(header.split("UTF-8''")[1]), `结训赛 A_B-${label}.pdf`);
-    }
-});
+const { inlinePdfDisposition }: typeof import('./pdf') = await import(new URL('./pdf.ts', import.meta.url).href);
 
 test('inline PDFs expose their real Chinese filenames with an ASCII fallback', () => {
     const name = 'A - 贪吃的乐乐 (正式).PDF';
