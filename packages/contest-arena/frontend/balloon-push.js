@@ -75,7 +75,7 @@
         return result;
     }
     const runnerLabel = (r) => `${r.className || '未填写班级'} · ${r.name}`;
-    function runnerPicker(r, index) {
+    function runnerPicker(r, index, redraw) {
         const field = element('div', 'balloon-runner-field', '发放员');
         if (r.uid) {
             field.append(element('strong', 'balloon-runner-identity', runnerLabel(r)), element('small', '', `${r.username} · UID ${r.uid}`));
@@ -83,7 +83,7 @@
             change.type = 'button';
             change.onclick = () => {
                 Object.assign(r, { uid: null, query: '', spt: '', hasSpt: false });
-                renderRunners();
+                redraw();
                 find(`[data-runner="${index}"] input[type=search]`).focus();
             };
             field.append(change);
@@ -107,7 +107,7 @@
             try {
                 const { users, next } = await request(null, { q: query, after });
                 if (!field.isConnected || version !== generation) return;
-                for (const profile of users) {
+                users.forEach((profile) => {
                     const option = element('button', 'balloon-runner-option', runnerLabel(profile));
                     option.type = 'button';
                     option.append(element('small', '', `${profile.username} · UID ${profile.uid}`));
@@ -115,15 +115,18 @@
                         if (busy) return;
                         const saved = settings.runners.find((item) => item.uid === profile.uid);
                         Object.assign(r, profile, { hasSpt: !!saved?.hasSpt, query: '' });
-                        renderRunners();
+                        redraw();
                         find(`[data-runner="${index}"] [data-runner-spt]`).focus();
                     };
                     results.append(option);
-                }
+                });
                 if (next != null) {
                     const more = element('button', 'balloon-text-button', '更多结果');
                     more.type = 'button';
-                    more.onclick = () => { more.remove(); search(query, version, next); };
+                    more.onclick = () => {
+                        more.remove();
+                        search(query, version, next);
+                    };
                     results.append(more);
                 } else if (!results.childElementCount) results.append(element('small', '', '未找到匹配的发放员'));
             } catch (error) {
@@ -150,7 +153,7 @@
                 const row = element('div', 'balloon-runner-row');
                 row.dataset.runner = String(i);
                 row.append(element('span', 'balloon-runner-order', String(i + 1)));
-                const identity = runnerPicker(r, i);
+                const identity = runnerPicker(r, i, renderRunners);
                 const secret = element('label', 'balloon-runner-field', 'WxPusher SPT');
                 const spt = element('input', 'textbox');
                 spt.type = 'password';

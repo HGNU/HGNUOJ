@@ -113,7 +113,8 @@ export function installBalloonPush(ctx: Context, assetVersion: string, read: typ
                 return;
             }
             const protocol = this.request.headers['x-forwarded-proto'] === 'https' ? 'https' : this.context.request.protocol || 'http';
-            const settings = await balloonPush.publicSettings(pushScope(this.domain._id, String(this.tdoc.docId)), `${protocol}://${this.request.host}`);
+            const scope = pushScope(this.domain._id, String(this.tdoc.docId));
+            const settings = await balloonPush.publicSettings(scope, `${protocol}://${this.request.host}`);
             const runners = await Promise.all(settings.runners.map(async (r) => ({ ...r, ...await runnerProfile(this.domain._id, r.uid) })));
             this.response.body = { ...settings, runners, csrf: nativeCsrf(this) };
         }
