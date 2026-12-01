@@ -42,7 +42,7 @@
     </blockquote>
   {% endif %}
   {% if tdoc and tdoc.docType == model.document.TYPE_CONTEST %}
-    {% if mode == 'view' %}
+    {% if mode == 'view' and not onsiteProblemPreview %}
     <blockquote class="note">
       <p>{{ _('You cannot submit for this problem because the contest is ended. You can click "Open in Problem Set" to view this problem in normal mode.') }}</p>
     </blockquote>

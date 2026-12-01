@@ -19,7 +19,7 @@ import bus from '../service/bus';
 import db from '../service/db';
 import type { Handler } from '../service/server';
 import { Optional } from '../typeutils';
-import { PERM, STATUS, STATUS_SHORT_TEXTS } from './builtin';
+import { PERM, PRIV, STATUS, STATUS_SHORT_TEXTS } from './builtin';
 import * as document from './document';
 import MessageModel from './message';
 import problem, { ProblemModel } from './problem';
@@ -1156,6 +1156,15 @@ export async function isOwnOrTeammateRecord(domainId: string, rdoc: RecordDoc, u
     return isSameTeam(domainId, rdoc.contest, rdoc.uid, uid);
 }
 
+export function isContestAdministrator(tdoc: Tdoc, udoc: User) {
+    return !!tdoc && !!udoc && (udoc.hasPriv(PRIV.PRIV_EDIT_SYSTEM, PRIV.PRIV_MANAGE_ALL_DOMAIN)
+        || udoc.own(tdoc) || udoc.hasPerm(PERM.PERM_EDIT_CONTEST));
+}
+
+export function canPreviewOnsiteProblems(tdoc: Tdoc, udoc: User) {
+    return tdoc?.rule === 'icpc_domjudge' && isContestAdministrator(tdoc, udoc);
+}
+
 export function canViewHiddenScoreboard(this: { user: User }, tdoc: Tdoc) {
     if (this.user.own(tdoc)) return true;
     if (tdoc.rule === 'homework') return this.user.hasPerm(PERM.PERM_VIEW_HOMEWORK_HIDDEN_SCOREBOARD);
@@ -1343,6 +1352,8 @@ global.Hydro.model.contest = {
     getMultiBalloon,
     updateBalloon,
     setBalloonDelivery,
+    isContestAdministrator,
+    canPreviewOnsiteProblems,
     canShowRecord,
     canShowSelfRecord,
     canShowScoreboard,

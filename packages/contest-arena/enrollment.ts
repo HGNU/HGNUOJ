@@ -20,13 +20,7 @@ function validationReason(error: any) {
 }
 
 export function administrator(udoc: any, tdoc: any) {
-    return (
-        udoc
-        && (udoc.hasPriv(PRIV.PRIV_EDIT_SYSTEM)
-            || udoc.hasPriv(PRIV.PRIV_MANAGE_ALL_DOMAIN)
-            || udoc.own(tdoc)
-            || udoc.hasPerm(PERM.PERM_EDIT_CONTEST))
-    );
+    return contest.isContestAdministrator(tdoc, udoc);
 }
 
 async function eligibleMember(tdoc: any, uid: number) {

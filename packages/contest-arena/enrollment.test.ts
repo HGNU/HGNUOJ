@@ -25,6 +25,7 @@ test('a future binding cannot mask a registered warm-up; release reveals the mai
         const models = {
             db: { collection }, PERM: {}, PRIV: {}, UserModel: { getById: async () => person },
             ContestModel: {
+                isContestAdministrator: () => false,
                 get: (domain: string, id: any) => contests.findOne({ domainId: domain, docId: id }),
                 getStatus: (domain: string, id: any, participant: number) => statuses.findOne({ domainId: domain, docId: id, uid: participant }),
             },
