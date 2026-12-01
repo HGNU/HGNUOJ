@@ -20,6 +20,10 @@ const hex = (id: any) => id.toHexString?.() || String(id);
 const image = (path: string) => [{ href: path, filename: path.split('/').at(-1), mime: 'image/png' }];
 export { resolverTeamId } from './contest-data';
 
+export function isResolverParticipant(row: any) {
+    return row.attend && !row.registrationCancelled && !row.unrank;
+}
+
 export const resolverWindowsLauncher = readFileSync(join(__dirname, 'launcher/start-resolver.cmd'), 'utf8').replace(/\r?\n/g, '\r\n');
 // Windows PowerShell 5.1 needs a BOM to read Chinese text and paths correctly.
 export const resolverWindowsBootstrap = `\uFEFF${readFileSync(join(__dirname, 'launcher/start-resolver.ps1'), 'utf8')}`;
@@ -71,9 +75,9 @@ export function buildResolverData(
     const freeze = resolverFreeze(tdoc, options.freezeMinutes);
     const id = hex(tdoc.docId || tdoc._id);
     if (!/^[a-f0-9]{24}$/.test(id)) throw new Error('无效的比赛编号');
-    const { rows, teams, organizations, groups, problems } = contestEntities(tdoc, statuses, users, pdict);
-    const active = statuses.filter((row) => row.attend && !row.registrationCancelled);
-    const frozenRows = ranked(active.map((row) => ({ ...row, ...score(tdoc, row.journal || [], freeze.freezeAt) })));
+    const official = statuses.filter(isResolverParticipant);
+    const { rows, teams, organizations, groups, problems } = contestEntities(tdoc, official, users, pdict);
+    const frozenRows = ranked(official.map((row) => ({ ...row, ...score(tdoc, row.journal || [], freeze.freezeAt) })));
     const medals = medalCounts(tdoc.medals);
     const submissions: any[] = [];
     const judgements: any[] = [];
@@ -231,7 +235,7 @@ export function buildResolverData(
             replay_freeze: freeze.replay,
             source_unlocked: !!tdoc.unlocked,
             participants: rows.length,
-            ranked_participants: rows.filter((row) => !row.unrank).length,
+            ranked_participants: rows.length,
             submissions: submissions.length,
             excluded_judgements: ignoredRuns,
             medals,

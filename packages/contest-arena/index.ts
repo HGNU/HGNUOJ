@@ -38,7 +38,7 @@ import { resolverFreeze } from './resolver';
 import { createResolverPackage } from './resolver-package';
 import { avatarImage, badgeTextColor, medalCounts, medalFor, summarize } from './scoreboard';
 import {
-    excludedStatuses, finalizedSnapshot, firstSolvedBy, pendingStatuses, ranked, ratingReady, score, stats, submissionTime, verdicts,
+    excludedStatuses, finalizedSnapshot, firstSolvedBy, markedName, pendingStatuses, ranked, ratingReady, score, stats, submissionTime, verdicts,
 } from './scoring';
 import { submissionResult } from './submission';
 
@@ -131,7 +131,7 @@ function installRule(ctx: Context) {
             async ranked(tdoc, cursor) {
                 return buildRows(tdoc, await cursor.toArray(), contest.isLocked(tdoc))
                     .filter((row) => !row.unrank)
-                    .map((row) => [row.rank === '*' ? 0 : row.rank, row]);
+                    .map((row) => [row.officialRank, row]);
             },
             async scoreboard(config, translate, tdoc, pdict, cursor) {
                 config = { ...config, lockAt: contest.isLocked(tdoc) ? config.lockAt : null };
@@ -152,18 +152,16 @@ function installRule(ctx: Context) {
                         return stamp >= +tdoc.beginAt && stamp < +tdoc.endAt && (!config.lockAt || stamp < +config.lockAt)
                             && entry.status !== 7 && !excludedStatuses.has(entry.status);
                     });
-                    body.push(
-                        await base.scoreboardRow(
-                            config,
-                            translate,
-                            tdoc,
-                            pdict,
-                            udict[row.uid],
-                            row.rank === '*' ? 0 : row.rank,
-                            { ...row, journal, display: row.detail },
-                            { firstSolvedBy: first },
-                        ),
+                    const cells = await base.scoreboardRow(
+                        config, translate, tdoc, pdict, udict[row.uid], row.rank,
+                        { ...row, journal, display: row.detail }, { firstSolvedBy: first },
                     );
+                    if (row.unrank) {
+                        cells[0].unrank = true;
+                        const userCell = cells.find((cell) => cell.type === 'user');
+                        if (userCell) userCell.value = markedName(userCell.value, true);
+                    }
+                    body.push(cells);
                 }
                 return [[header, ...body], udict];
             },
@@ -464,12 +462,12 @@ export class ArenaBaseHandler extends ContestDetailBaseHandler {
         const mapped = (row, own = false) => ({
             uid: row.uid,
             rank: own && frozen && !realtime ? '?' : row.rank,
-            name:
+            name: markedName(
                 row.displayName
                 || udict[row.uid]?.name
                 || udict[row.uid]?.displayName
                 || udict[row.uid]?.uname
-                || `Team ${row.uid}`,
+                || `Team ${row.uid}`, row.unrank),
             organization:
                 [
                     ...new Set(
@@ -619,7 +617,7 @@ export class ArenaBaseHandler extends ContestDetailBaseHandler {
             login: this.url('user_login', { query: { redirect: this.link() } }),
             problems,
             rows: rankRows.map((row) => mapped(row)),
-            own: self ? mapped({ ...self, rank: publicSelf?.rank ?? '-' }, true) : null,
+            own: self ? mapped({ ...self, rank: publicSelf?.rank ?? '-', officialRank: publicSelf?.officialRank }, true) : null,
             records: visibleRecords,
             unread,
             notices,
@@ -659,7 +657,7 @@ export class ArenaBaseHandler extends ContestDetailBaseHandler {
         }
         let previousRank: number | string;
         for (const row of arena.rows) {
-            row.rankLabel = row.rank === previousRank && row.rank !== '*' ? '' : row.rank;
+            row.rankLabel = row.rank === previousRank ? '' : row.rank;
             previousRank = row.rank;
         }
         arena.hasLogos = arena.rows.some((row) => row.logo) || !!arena.own?.logo;

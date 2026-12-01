@@ -11,7 +11,8 @@ test('medal bands match the original contest, including shared ranks and zero so
         ['gold', 'gold', 'silver', 'silver', 'bronze', 'bronze', ''],
     );
     assert.equal(medal(1, 0), '');
-    assert.equal(medalFor({ rank: '*', accept: 10, unrank: true }, settings), '');
+    assert.equal(medalFor({ rank: 1, accept: 10, unrank: true }, settings), '');
+    assert.equal(medalFor({ rank: 5, officialRank: 4, accept: 5 }, settings), 'gold');
 });
 
 test('summary counts judged/pending attempts and handles a zero-minute first solve', () => {

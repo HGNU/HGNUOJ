@@ -47,7 +47,7 @@
           {%- for column in row -%}
             <td class="col--{{ rows[0][loop.index0]['type'] }}"{% if column.style %} style="{{ column.style }}"{% endif %}>
             {%- if column.type == 'rank' -%}
-              <span class="{{ 'rank--unrank' if column.value == '0' else 'rank--normal' }}">{{ '*' if column.value == '0' else column.value|string|nl2br|safe }}</span>
+              <span class="{{ 'rank--unrank' if column.unrank or column.value == '0' else 'rank--normal' }}">{{ '*' if column.value == '0' else column.value|string|nl2br|safe }}</span>
             {%- elif column.type == 'user' -%}
               {%- set canView = canViewAll or handler.user._id == column.raw or (handler.team and handler.team == column.raw) -%}
               <button class="star user--{{ column.raw }}" data-uid="{{ column.raw }}">
@@ -57,7 +57,7 @@
               {%- if udict[column.raw].teamMembers -%}
                 <span class="user-profile-link">
                   <span class="icon icon-user--multiple"></span>
-                  <span class="user-profile-name">{{ udict[column.raw].displayName }}</span>
+                  <span class="user-profile-name">{{ udict[column.raw].displayName }}{% if row[0].unrank %}★{% endif %}</span>
                 </span>
                 <br><small class="supplementary">
                   {%- for memberUid in udict[column.raw].teamMembers -%}
@@ -66,7 +66,7 @@
                   {%- endfor -%}
                 </small>
               {%- else -%}
-                {{ user.render_inline(udict[column.raw], avatar=false, badge=true, modbadge=false, levelbadge=false, classname=false) }}
+                {{ user.render_inline(udict[column.raw], avatar=false, badge=true, modbadge=false, levelbadge=false, classname=false) }}{% if row[0].unrank %}★{% endif %}
               {%- endif -%}
             {%- elif column.type == 'record' and column.raw -%}
               {{ renderRecord(column, canView) }}

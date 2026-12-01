@@ -30,7 +30,6 @@ import org.icpc.tools.presentation.contest.internal.scoreboard.ScoreboardPresent
 /** Verify explicit FTS awards, the actual official award renderer, and its merged captions. */
 public class AwardProbe {
     static void check(boolean condition, String message) { if (!condition) throw new AssertionError(message); }
-    static boolean starred(ITeam t) { return Arrays.asList(t.getGroupIds()).contains("hgnu-unranked"); }
     static long measure(List<ResolutionStep> original, double factor) {
         List<ResolutionStep> sample = new ArrayList<>();
         PauseStep begin = new PauseStep(), end = new PauseStep(); begin.num = 0; end.num = 1;
@@ -44,6 +43,8 @@ public class AwardProbe {
         ContestSource source = ContestSource.parseSource(args[0], null, null);
         try {
             Contest contest = source.loadContest(null); source.waitForContestRead();
+            check(Arrays.stream(contest.getTeams()).noneMatch(t -> Arrays.asList(t.getGroupIds()).contains("hgnu-starred")),
+                "Only official participants belong in a Resolver archive");
             int fastest = 0, medals = 0;
             String winner = null;
             for (IAward a : contest.getAwards()) {
@@ -54,7 +55,7 @@ public class AwardProbe {
                 check(a.getCitation().startsWith("最快解题奖"), "Exported award must use the requested name");
                 String pid = a.getId().substring("first-to-solve-".length());
                 ISubmission first = Arrays.stream(contest.getSubmissions())
-                    .filter(s -> s.getProblemId().equals(pid) && contest.isSolved(s) && !starred(contest.getTeamById(s.getTeamId())))
+                    .filter(s -> s.getProblemId().equals(pid) && contest.isSolved(s))
                     .min(Comparator.comparingLong(ISubmission::getContestTime).thenComparing(ISubmission::getId)).orElseThrow();
                 check(a.getTeamIds().length == 1 && a.getTeamIds()[0].equals(first.getTeamId()), "Incorrect fastest-solving recipient");
                 winner = first.getTeamId();
@@ -66,7 +67,7 @@ public class AwardProbe {
             int screens = 0;
             for (ResolutionStep s : steps) if (s instanceof ResolverPresentation p && p.p != null && p.p.name().equals("TEAM_AWARD")) {
                 screens++;
-                check(!starred(contest.getTeamById(p.getTeamId())), "A starred team received an award screen");
+                check(contest.getTeamById(p.getTeamId()) != null, "Award screen references an unknown team");
             }
             TeamAwardPresentation display = new TeamAwardPresentation();
             display.setContest(contest); display.setSize(new Dimension(1600, 1000)); display.init(); display.cacheAwards(steps);

@@ -108,13 +108,21 @@ test('post-freeze cancelled and ignored records do not create phantom Resolver p
     assert.equal(data.collections.judgements.length, 0);
 });
 
-test('all three medal bands are explicit; zero solves, cancelled and unofficial users get no medals', () => {
-    const data = build([
+test('the archive, both standings and medals use only registered official entrants', () => {
+    const official = [
         { uid: 1, attend: 1, journal: [entry(100)] },
-        { uid: 2, attend: 1, unrank: true, journal: [entry(10)] },
         { uid: 3, attend: 1, journal: [] },
+    ];
+    const data = build([
+        ...official,
+        { uid: 2, attend: 1, unrank: true, journal: [entry(10), entry(7300, 0, 2)] },
         { uid: 4, attend: 0, journal: [entry(1)] },
+        { uid: 5, attend: 1, registrationCancelled: true, journal: [entry(2)] },
     ]);
+    const expected = build(official);
+    assert.deepEqual(data.events, expected.events);
+    assert.deepEqual(data.collections, expected.collections);
+    assert.deepEqual(data.manifest, expected.manifest);
     assert.deepEqual(
         data.collections.awards.filter((item) => item.id.endsWith('-medal')).map((item) => [item.id, item.team_ids]),
         [
@@ -123,12 +131,12 @@ test('all three medal bands are explicit; zero solves, cancelled and unofficial 
             ['bronze-medal', []],
         ],
     );
-    assert.equal(data.collections.teams.find((item) => item.id === 'team-2').hidden, false);
-    assert(data.collections.teams.find((item) => item.id === 'team-2').group_ids.includes('hgnu-unranked'));
-    assert.equal(data.collections.teams.length, 3);
+    assert.deepEqual(data.collections.teams.map((team) => team.id), ['team-1', 'team-3']);
+    assert(!data.collections.groups.some((group) => group.name === '软工2602'));
     assert(data.collections.awards.every((item) => item.display_mode === 'detail'));
     assert.equal(data.manifest.ranked_participants, 2);
-    assert.equal(data.manifest.final_standings.find((item) => item.team_id === 'team-2').rank, '*');
+    assert.deepEqual(data.manifest.final_standings.map((row) => row.team_id), ['team-1', 'team-3']);
+    assert.deepEqual(data.manifest.frozen_standings.map((row) => row.team_id), ['team-1', 'team-3']);
 });
 
 test('fastest-solving awards use the first official accepted submission, including after the freeze', () => {

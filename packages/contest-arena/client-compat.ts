@@ -1,7 +1,7 @@
 import { readFileSync } from 'fs';
 import { join } from 'path';
 
-/** The adapter keeps marked teams visible while preserving official ranks in both ICPC clients. */
+/** Resolver uses this adapter to keep the Chinese citation when merging fastest-solving awards. */
 export function icpcClientAdapter() {
     return readFileSync(join(__dirname, 'icpc-client', 'hgnu-onsite.jar'));
 }

@@ -40,11 +40,12 @@ export function avatarImage(value: string, gravatar = false) {
 }
 
 export function medalFor(row: any, medals: ReturnType<typeof medalCounts>) {
-    if (!row.accept || row.unrank || typeof row.rank !== 'number') return '';
+    const rank = row.officialRank ?? row.rank;
+    if (!row.accept || row.unrank || typeof rank !== 'number') return '';
     let cutoff = 0;
     for (const kind of ['gold', 'silver', 'bronze'] as const) {
         cutoff += medals[kind];
-        if (row.rank <= cutoff) return kind;
+        if (rank <= cutoff) return kind;
     }
     return '';
 }

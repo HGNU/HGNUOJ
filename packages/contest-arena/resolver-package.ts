@@ -7,7 +7,7 @@ import { join } from 'path';
 import { avatar, ContestModel, ProblemModel, RecordModel, SettingModel, StorageModel, UserModel, Zip } from 'hydrooj';
 import { avatarPng, MAX_AVATAR_BYTES, readAvatarBytes, uploadedAvatarPath } from './account-avatar';
 import { icpcClientAdapter } from './client-compat';
-import { buildResolverData, resolverTeamId, resolverWindowsBootstrap, resolverWindowsLauncher } from './resolver';
+import { buildResolverData, isResolverParticipant, resolverTeamId, resolverWindowsBootstrap, resolverWindowsLauncher } from './resolver';
 import { avatarImage } from './scoreboard';
 import { finalizedSnapshot } from './scoring';
 
@@ -130,8 +130,8 @@ export async function createResolverPackage(tdoc: any, freezeMinutes?: string | 
     const records = await RecordModel.getMulti(tdoc.domainId, { contest: tdoc.docId })
         .project({ _id: 1, uid: 1, pid: 1, status: 1, submittedAt: 1 })
         .toArray();
-    if (!finalizedSnapshot(tdoc, statuses, records)) { throw new Error('评测记录与比赛日志尚未同步，可能仍在重测；请评测完成后再导出'); }
-    const ids = [...new Set(statuses.filter((row) => row.attend).flatMap((row) => [row.uid, ...(row.members || [])]))];
+    if (!finalizedSnapshot(tdoc, statuses, records, 'ranked')) { throw new Error('正式选手的评测记录与比赛日志尚未同步，请评测完成后再导出'); }
+    const ids = [...new Set(statuses.filter(isResolverParticipant).flatMap((row) => [row.uid, ...(row.members || [])]))];
     const [users, problems] = await Promise.all([
         UserModel.getListForRender(tdoc.domainId, ids, false),
         ProblemModel.getList(tdoc.domainId, tdoc.pids, true, true, ProblemModel.PROJECTION_CONTEST_DETAIL),
@@ -199,7 +199,7 @@ export async function createResolverPackage(tdoc: any, freezeMinutes?: string | 
                 '   也可运行：start-resolver.cmd "C:\\tools\\resolver"。脚本已为本次启动设置微软雅黑，支持中文。',
                 '   多个 Java 共存时会跳过不兼容的版本；可用 -JavaHome "C:\\tools\\jdk-17" 指定 Java 目录。',
                 '   解压版 JDK/JRE 可放在本包的 runtime 文件夹中（其中应包含 bin\\java.exe）。',
-                '   请保留 hgnu-onsite.jar。启动脚本会加载打星适配，不修改官方工具文件。',
+                '   请保留 hgnu-onsite.jar，用于显示中文奖项名称。',
                 '   Linux/macOS：在本包目录运行：',
                 '   java -javaagent:hgnu-onsite.jar -cp "/tools/resolver/lib/*" org.icpc.tools.resolver.Resolver . --speed 4',
                 '   可设置 ICPC_FONT 为已安装的中文字体，例如 Noto Sans CJK SC 或 PingFang SC。',
@@ -209,10 +209,9 @@ export async function createResolverPackage(tdoc: any, freezeMinutes?: string | 
                 `回放封榜时刻（UTC）：${data.manifest.freeze_at}`,
                 data.freeze.replay ? '原比赛未设置封榜，本包使用默认的赛后回放时长。' : '本包沿用原比赛的封榜时刻。',
                 '导出及滚榜均不会修改 OJ 的封榜、评测结果或 RP；滚完后由管理员按需解封比赛。',
-                '金银铜牌按比赛编辑中的配置导出，零题选手和打星选手不获奖。',
+                '滚榜只包含正式参赛选手。金银铜牌按比赛配置分配给至少通过一题的正式选手。',
                 '每题最早通过的正式参赛者获得“最快解题奖”，按原提交时间确定；未通过的题目不产生该奖项。',
                 '获奖者名次确定后显示独立颁奖页，展示头像、班级-姓名和所获奖项；同一人的多个奖项合并展示。',
-                '打星选手显示 *，位于正式选手之后；保留过题和滚榜过程，不占正式名次，不参与奖牌分配。',
                 '头像已打包用于离线展示；获取失败的头像使用黄冈师范学院校徽。',
                 '滚榜显示名采用“班级-姓名”；原 OJ 账号资料保持不变。',
                 '系统错误、取消、忽略及格式错误判定不参与计分；编译错误不计罚时。',

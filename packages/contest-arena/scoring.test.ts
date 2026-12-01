@@ -70,14 +70,16 @@ test('last-AC tie break, shared rank and unofficial teams', () => {
         { uid: 2, accept: 2, time: 120, lastAccepted: 60 },
         { uid: 3, accept: 2, time: 120, lastAccepted: 60 },
         { uid: 4, accept: 3, time: 0, unrank: true },
+        { uid: -1, accept: 2, time: 120, lastAccepted: 60, unrank: true },
     ]);
     assert.deepEqual(
-        result.map((row) => [row.uid, row.rank]),
+        result.map((row) => [row.uid, row.rank, row.officialRank]),
         [
-            [2, 1],
-            [3, 1],
-            [1, 3],
-            [4, '*'],
+            [4, 1, null],
+            [-1, 2, null],
+            [2, 2, 1],
+            [3, 2, 1],
+            [1, 5, 3],
         ],
     );
 });

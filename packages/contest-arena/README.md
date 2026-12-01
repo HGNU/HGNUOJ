@@ -235,13 +235,9 @@ local account images, class captions and a usage guide. Exports are read-only:
 neither downloading nor resolving changes the source contest, RP or its public
 freeze state. If the contest never froze, the export uses a replay-only freeze
 duration of 60 minutes, bounded by the contest duration.
-Pending judgements block export instead of being silently finalized. Cancelled
-registrations and non-scoring judgements are excluded; unofficial teams remain
-in the archive as visible teams in the `hgnu-unranked` group. The bundled
-startup scripts load the HGNUOJ adapter so their rank is shown as `*` after
-official teams, without consuming an official rank or a medal. The adapter
-also applies to the official Presentation Client; using the tools directly
-without this startup package does not provide HGNUOJ's unofficial ranking.
+The archive includes active official entrants, their submissions, judgements
+and images. Pending judgements from those entrants block export. The frozen
+and final standings, medals and fastest-solving awards use that same roster.
 All three medal definitions are explicit, even when a band has zero recipients,
 so Resolver cannot replace the configured counts with default awards. After
 the ceremony an administrator can use the existing scoreboard-unfreeze action.
@@ -283,8 +279,10 @@ requirement, selects a Chinese-capable Windows font, and gives each process its
 own temporary cache so simultaneous displays do not corrupt ICPC Tools' feed cache.
 
 The public feed follows Hydro records and registered team journals. Native onsite
-whole-minute scoring, classes, names, school-logo fallback, unranked teams, and
-freeze/unfreeze rules apply to both the OJ and the presentation. Rejudges retract
+whole-minute scoring, classes, names, school-logo fallback, and freeze/unfreeze
+rules apply to both the OJ and the presentation. Both include starred teams in
+the live numeric standings, append ★ to their names, and count their solves
+when identifying the first team to solve each problem. Rejudges retract
 the previous judgement before publishing the replacement. Pending submissions
 remain queued without an invented judge-start timestamp. Source code, test data,
 student numbers, email addresses and native login tokens are never exported.
