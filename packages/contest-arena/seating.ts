@@ -19,8 +19,8 @@ export function participantLocation(input: unknown): ParticipantLocation {
     return { classroom: field('classroom', '教室', 100), seat: field('seat', '座位号', 40) };
 }
 
-export const locationKey = (location?: ParticipantLocation) =>
-    JSON.stringify(location ? [location.classroom, location.seat] : null);
+export const assignmentKey = (location?: ParticipantLocation, unrank?: boolean) =>
+    JSON.stringify([location?.classroom, location?.seat, unrank]);
 
 export function locationAssignments(input: unknown, uids: number[]) {
     const locations = new Map<number, ParticipantLocation>();
@@ -39,12 +39,13 @@ export interface RosterEntry {
     className: string;
     name: string;
     location?: ParticipantLocation;
+    unrank?: boolean;
 }
 
 export function groupRosterEntries(rows: RosterEntry[]) {
     const groups = new Map<string, RosterEntry & { lines: number[] }>();
     for (const row of rows) {
-        const key = JSON.stringify([identityKey(row.className, row.name), locationKey(row.location)]);
+        const key = JSON.stringify([identityKey(row.className, row.name), assignmentKey(row.location, row.unrank)]);
         if (groups.has(key)) groups.get(key).lines.push(row.line);
         else groups.set(key, { ...row, lines: [row.line] });
     }

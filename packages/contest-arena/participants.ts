@@ -30,7 +30,9 @@ import {
     release,
 } from './enrollment';
 import { identityKey, modeWindow, ONSITE_RULE } from './mode-policy';
-import { groupRosterEntries, locationAssignments, locationKey, ParticipantLocation, participantLocation } from './seating';
+import { assignmentKey, groupRosterEntries, locationAssignments, ParticipantLocation, participantLocation, RosterEntry } from './seating';
+
+const rankHeader = '是否正式参赛（Y/N）';
 
 function csrf(handler: any) {
     handler.session.arenaManageCsrf ||= randomBytes(24).toString('hex');
@@ -152,7 +154,13 @@ async function readRoster(buffer: Buffer) {
         if ((classroom || seat) && !hasLocation) throw new Error();
     } catch { throw new ValidationError('教室和座位号请分别放在 C、D 列，表头为“教室”“座位号”'); }
     if (sheet.rowCount > 5001) throw new ValidationError('一次最多导入 5000 行');
-    const rows: any[] = [];
+    let hasRank = false;
+    try {
+        const header = scalar(sheet.getCell('E1')).normalize('NFKC').toUpperCase();
+        hasRank = header === rankHeader.normalize('NFKC');
+        if (header && !hasRank) throw new Error();
+    } catch { throw new ValidationError(`E 列表头应为“${rankHeader}”`); }
+    const rows: RosterEntry[] = [];
     const issues: any[] = [];
     for (let line = 2; line <= sheet.rowCount; line++) {
         try {
@@ -160,9 +168,12 @@ async function readRoster(buffer: Buffer) {
             const name = scalar(sheet.getCell(line, 2));
             const location = hasLocation ? participantLocation({ classroom: scalar(sheet.getCell(line, 3)),
                 seat: scalar(sheet.getCell(line, 4)) }) : undefined;
-            if (!className && !name && (!location || (!location.classroom && !location.seat))) continue;
+            const rank = scalar(sheet.getCell(line, 5)).toUpperCase();
+            if (!className && !name && !location?.classroom && !location?.seat && !rank) continue;
             if (!className || !name || className.length > 100 || name.length > 100) throw new Error('班级或姓名为空/过长');
-            rows.push({ line, className, name, ...(location ? { location } : {}) });
+            if (rank && !hasRank) throw new Error(`请在 E1 填写“${rankHeader}”`);
+            if (hasRank && rank !== 'Y' && rank !== 'N') throw new Error('是否正式参赛请填写 Y（正式参赛）或 N（打星参赛）');
+            rows.push({ line, className, name, ...(location ? { location } : {}), ...(hasRank ? { unrank: rank === 'N' } : {}) });
         } catch (error) {
             issues.push({ line, reason: error.message });
         }
@@ -193,7 +204,10 @@ export class ArenaParticipantsHandler extends ContestManagementBaseHandler {
     async get() {
         if (this.request.query.template === '1') {
             const workbook = new ExcelJS.Workbook();
-            workbook.addWorksheet('参赛者').addRow(['班级', '姓名', '教室', '座位号']);
+            const sheet = workbook.addWorksheet('参赛者');
+            sheet.addRow(['班级', '姓名', '教室', '座位号', rankHeader]);
+            sheet.getColumn(5).width = 24;
+            sheet.getCell('E1').note = 'Y 为正式参赛，N 为打星参赛，大小写均可。';
             this.response.type = 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet';
             this.response.disposition = `attachment; filename="participants-template.xlsx"; filename*=UTF-8''${encodeURIComponent('参赛者导入模板.xlsx')}`;
             this.response.body = Buffer.from(await workbook.xlsx.writeBuffer());
@@ -349,6 +363,7 @@ export class ArenaParticipantsHandler extends ContestManagementBaseHandler {
             }
         }
         const unique: number[] = [];
+        const ranking = new Map<number, boolean>();
         const locations = new Map<number, ParticipantLocation>();
         const duplicates: any[] = [];
         const unmatched: any[] = [];
@@ -356,17 +371,18 @@ export class ArenaParticipantsHandler extends ContestManagementBaseHandler {
         for (const row of pairs) {
             const key = identityKey(row.className, row.name);
             if (!perIdentity.has(key)) perIdentity.set(key, new Set());
-            perIdentity.get(key).add(locationKey(row.location));
+            perIdentity.get(key).add(assignmentKey(row.location, row.unrank));
         }
         for (const row of pairs) {
             const matches = byKey.get(identityKey(row.className, row.name)) || [];
             if (!matches.length) unmatched.push({ ...row, reason: '未找到班级和姓名完全一致的 OJ 账号' });
             else if (matches.length === 1) {
                 if (perIdentity.get(identityKey(row.className, row.name)).size > 1) {
-                    for (const line of row.lines) issues.push({ line, reason: '同一账号填写了不同的教室或座位号，请修正重复行后重新导入' });
+                    for (const line of row.lines) issues.push({ line, reason: '同一账号的座位或参赛身份不一致，请修正重复行后重新导入' });
                     continue;
                 }
                 unique.push(matches[0]);
+                if (row.unrank !== undefined) ranking.set(matches[0], row.unrank);
                 if (row.location) locations.set(matches[0], row.location);
             } else {
                 duplicates.push({
@@ -374,6 +390,7 @@ export class ArenaParticipantsHandler extends ContestManagementBaseHandler {
                     className: row.className,
                     name: row.name,
                     lines: row.lines,
+                    ...(row.unrank !== undefined ? { unrank: row.unrank } : {}),
                     ...(row.location ? { location: row.location } : {}),
                     candidates: matches.map((uid) => ({
                         uid,
@@ -385,7 +402,7 @@ export class ArenaParticipantsHandler extends ContestManagementBaseHandler {
             }
         }
         const enrolled = unique.length
-            ? await enroll(this.tdoc, [...new Set(unique)], this.user._id)
+            ? await enroll(this.tdoc, [...new Set(unique)], this.user._id, ranking)
             : { added: [], existing: [], failed: [] };
         const imported = await this.withLocations(enrolled, locations);
         let token = '';
@@ -426,6 +443,7 @@ export class ArenaParticipantsHandler extends ContestManagementBaseHandler {
         const pending = await imports.findOne(query);
         if (!pending || !choices || typeof choices !== 'object' || Array.isArray(choices)) { throw new ValidationError('导入选择已过期，请重新上传表格'); }
         const chosen: number[] = [];
+        const ranking = new Map<number, boolean>();
         const locations = new Map<number, ParticipantLocation>();
         const assigned = new Map<number, string>();
         for (const [key, selection] of Object.entries(choices)) {
@@ -442,16 +460,17 @@ export class ArenaParticipantsHandler extends ContestManagementBaseHandler {
                 } catch (error) {
                     throw new ValidationError(error.message);
                 }
-                const seatingKey = locationKey(location);
-                if (assigned.has(uid) && assigned.get(uid) !== seatingKey) throw new ValidationError('同一账号不能配置多个不同座位，请检查重名选择');
-                assigned.set(uid, seatingKey);
+                const keyForUid = assignmentKey(location, group.unrank);
+                if (assigned.has(uid) && assigned.get(uid) !== keyForUid) throw new ValidationError('同一账号的座位或参赛身份不一致，请检查重名选择');
+                assigned.set(uid, keyForUid);
+                if (group.unrank !== undefined) ranking.set(uid, group.unrank);
                 if (location) locations.set(uid, location);
                 chosen.push(uid);
             }
         }
         if (!(await imports.findOneAndDelete(query))) throw new ValidationError('这次导入已经处理，请刷新');
         const result = chosen.length
-            ? await enroll(this.tdoc, [...new Set(chosen)], this.user._id)
+            ? await enroll(this.tdoc, [...new Set(chosen)], this.user._id, ranking)
             : { added: [], existing: [], failed: [] };
         this.response.body = await this.withLocations(result, locations);
     }

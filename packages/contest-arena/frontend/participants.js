@@ -197,6 +197,9 @@
                 identity.append(node('strong', group.name), node('span', group.className));
                 head.append(identity, node('small', `第 ${group.lines.join('、')} 行`));
                 box.append(head);
+                if (typeof group.unrank === 'boolean') {
+                    box.append(node('p', group.unrank ? '打星参赛' : '正式参赛', 'participant-duplicate-location'));
+                }
                 if (group.location) {
                     box.append(node('p', `教室：${group.location.classroom || '未填写'} · 座位号：${group.location.seat || '未填写'}`,
                         'participant-duplicate-location'));
