@@ -27,6 +27,20 @@ test('PDF statements open in another tab from both problem cards and scoreboard 
     }
 });
 
+test('desktop and mobile standings render the selected avatars before JavaScript runs', () => {
+    const env = new nunjucks.Environment(new nunjucks.FileSystemLoader(fileURLToPath(new URL('./templates/', import.meta.url))));
+    const logos = ['/account-avatar/7/abcd', '/file/8/.avatar.png', '/arena-assets/logo/hgnu-logo.png'];
+    const rows = logos.map((logo, i) => ({ uid: i + 7, logo, avatar: true, members: [], cells: [] }));
+    const arena = { hasLogos: true, rows, problems: [], summary: [] };
+    const sources = (printing: boolean) => {
+        const html = env.render('arena/scoreboard.html', { arena: { ...arena, printing } });
+        return Array.from(html.matchAll(/<img\b[^>]*\bsrc="([^"]+)"/g), (match) => match[1]);
+    };
+    assert.deepEqual(sources(false), [...logos, ...logos]);
+    const print = rows.map((row) => `/print-avatars/${row.uid}`);
+    assert.deepEqual(sources(true), [...print, ...print]);
+});
+
 test('scoreboard PDF links are visible only to the jury and preserve the selected standings', () => {
     const env = new nunjucks.Environment(new nunjucks.FileSystemLoader(fileURLToPath(new URL('./templates/', import.meta.url))));
     env.addFilter('json', (value) => JSON.stringify(value));

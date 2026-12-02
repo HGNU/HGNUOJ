@@ -24,7 +24,7 @@ declare module 'hydrooj' {
 const entries = db.collection('user.qqAvatarCache');
 const visited = new Map<number, { key: string, until: number }>();
 
-// Only a visit by this account can create a job or make a completed job pending again.
+// Registration and visits by the account owner share one job per avatar source.
 export async function queueOwnAvatar(account: Parameters<typeof qqAvatarSource>[0]) {
     const source = qqAvatarSource(account);
     if (!source) return;
@@ -122,16 +122,22 @@ class AccountAvatarHandler extends Handler {
 
 export function installQqAvatarCache(ctx: Context) {
     ctx.Route('account_qq_avatar', '/account-avatar/:uid/:image', AccountAvatarHandler);
-    ctx.on('handler/after', async (handler) => {
-        const { request, user } = handler;
-        if (!user?._id || handler.session?.uid !== user._id || request.method.toLowerCase() !== 'get') return;
-        // A page visit includes navigation restored from a saved session. Images, API calls and polling are read-only.
-        if (request.json || !handler.response.template || !String(request.headers.accept || '').includes('text/html')) return;
+    const queueSessionAvatar = async (handler: Handler) => {
+        // Registration installs the new user in HydroContext after the handler has been initialized.
+        const user = handler.context.HydroContext.user;
+        if (!user?._id || handler.session?.uid !== user._id) return;
         try {
             await queueOwnAvatar(user);
         } catch {
             log.warn('头像刷新暂时无法排队');
         }
+    };
+    ctx.on('handler/after/UserRegisterWithCode#post', queueSessionAvatar);
+    ctx.on('handler/after', (handler) => {
+        const { request } = handler;
+        if (request.method.toLowerCase() !== 'get' || request.json || !handler.response.template
+            || !String(request.headers.accept || '').includes('text/html')) return;
+        return queueSessionAvatar(handler);
     });
     ctx.on('app/started', async () => {
         await db.ensureIndexes(entries, { name: 'avatar_due', key: { pending: 1, availableAt: 1, _id: 1 } });
