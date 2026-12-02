@@ -63,8 +63,8 @@ share the same atomic operation, retaining the first sender and timestamp.
 Participant management stores an optional classroom and textual seat number per
 contest registration, for individuals or teams. Locations can be entered while
 adding accounts or edited later. The unstyled Excel template has class, name,
-classroom and seat columns. Legacy two-column imports preserve existing locations;
-the four-column template explicitly updates them, including clearing blank cells.
+classroom, seat and official participation columns. Two-column imports preserve
+existing locations. Templates with classroom and seat columns update them, including clearing blank cells.
 Distinct seating rows for a class-name pair remain separate during duplicate-account
 review; conflicting assignments to the same account are rejected before confirming.
 Balloon management, courier notifications and the login-free phone task all use
@@ -205,9 +205,11 @@ place. Clarification details also follow new replies, while automatic refresh
 preserves any message or jury reply currently being drafted.
 
 All contest rules share the participant-management screen. Its unstyled XLSX
-template contains only the first-row headers `班级`, `姓名`, `教室` and `座位号`.
-Legacy two-column templates remain supported without changing locations. Imports match
-both fields exactly after trimming outer whitespace. Unambiguous rows import
+template has the headers `班级`, `姓名`, `教室`, `座位号` and `是否正式参赛（Y/N）`.
+Enter Y for an official participant or N for a starred participant, in either case.
+Importing again updates the participation status. Legacy two- and four-column
+templates preserve an existing status and register new participants as official.
+Imports match class and name exactly after trimming outer whitespace. Unambiguous rows import
 immediately; missing rows are reported, and duplicate identities require an
 explicit selection of one, several or all candidate accounts. Duplicate choices
 are bound to the administrator, contest and session token and expire after

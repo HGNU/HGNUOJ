@@ -39,3 +39,9 @@ test('roster deduplication preserves distinct seats for identical class-name pai
     const legacy = groupRosterEntries([{ ...base, line: 2 }, { ...base, line: 3 }]);
     assert.equal(legacy.length, 1); assert.equal(legacy[0].location, undefined);
 });
+
+test('roster deduplication distinguishes starred, official and legacy rows', () => {
+    const base = { className: '软工2601', name: '张三' };
+    const rows = groupRosterEntries([false, true, undefined, true].map((unrank, i) => ({ ...base, line: i + 2, unrank })));
+    assert.deepEqual(rows.map((row) => row.lines), [[2], [3, 5], [4]]);
+});

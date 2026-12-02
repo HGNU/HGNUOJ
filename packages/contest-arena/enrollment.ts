@@ -294,13 +294,21 @@ export function ids(value: unknown) {
     return result;
 }
 
-export async function enroll(tdoc: any, uids: number[], actor: number, unrank = false) {
+export async function enroll(tdoc: any, uids: number[], actor: number, ranking: boolean | ReadonlyMap<number, boolean> = false) {
     const result = { added: [] as number[], existing: [] as number[], failed: [] as { uid: number, reason: string }[] };
     for (const uid of uids) {
         let created: string[] = [];
         try {
+            const unrank = typeof ranking === 'boolean' ? ranking : ranking.get(uid);
+            const applyImportedRank = async () => {
+                if (typeof ranking === 'boolean' || unrank === undefined) return;
+                const updated = await statuses.updateOne({ ...statusQuery(tdoc, uid), attend: 1,
+                    registrationCancelled: { $ne: true } }, { $set: { unrank } });
+                if (!updated.matchedCount) throw new ValidationError('报名状态已改变，请重新导入');
+            };
             const old = await contest.getStatus(tdoc.domainId, tdoc.docId, uid);
             if (old?.attend && !old.registrationCancelled) {
+                await applyImportedRank();
                 result.existing.push(uid);
                 continue;
             }
@@ -325,13 +333,14 @@ export async function enroll(tdoc: any, uids: number[], actor: number, unrank = 
             if (tdoc.rule === ONSITE_RULE) created = await bind(tdoc, uid, members, actor);
             try {
                 await contest.attend(tdoc.domainId, tdoc.docId, uid, {
-                    unrank,
+                    unrank: unrank ?? false,
                     registrationCancelled: false,
                     arenaMode: 'active',
                     ...(virtual ? { members, displayName: virtual.displayName || virtual.uname } : {}),
                 });
             } catch (error) {
                 if (!(await contest.getStatus(tdoc.domainId, tdoc.docId, uid))?.attend) throw error;
+                await applyImportedRank();
             }
             await modes.updateMany(
                 { domainId: tdoc.domainId, contest: tdoc.docId, participantUid: uid },
