@@ -47,6 +47,7 @@ export interface EventMap {
     'user/delcache': (content: string | true) => void;
 
     'student/delcache': (content: string) => VoidReturn;
+    'student/imported': (account: { _id: number, mail: string }) => VoidReturn;
     'student/cacheActivity': (cls: string, content: string) => VoidReturn;
     'student/cacheClassList': (content: string) => VoidReturn;
     'student/invalidateClassListCache': () => VoidReturn;

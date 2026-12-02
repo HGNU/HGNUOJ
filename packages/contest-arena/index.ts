@@ -863,6 +863,7 @@ class ArenaPageHandler extends ArenaBaseHandler {
             const { images } = await accountImages(arena.rows, udict);
             const label = pdfScope === 'official' ? '正式参赛榜单' : '完整榜单';
             arena.printing = true;
+            arena.highlightStarred = this.request.query.highlightStarred === '1';
             const maxPrintColumns = 12;
             if (arena.problems.length > maxPrintColumns) {
                 arena.printBands = [];
@@ -1012,8 +1013,10 @@ class ArenaResolverExportHandler extends ArenaBaseHandler {
         try {
             const freeze = resolverFreeze(this.tdoc, this.request.query.freezeMinutes);
             if (this.request.query.download === '1') {
-                const result = await createResolverPackage(this.tdoc, this.request.query.freezeMinutes);
-                this.binary(result.bytes, `${this.tid}-icpc-resolver.zip`);
+                const scope = this.request.query.scope ?? 'official';
+                if (scope !== 'official' && scope !== 'all') throw new ValidationError('无效的滚榜包范围');
+                const result = await createResolverPackage(this.tdoc, this.request.query.freezeMinutes, scope);
+                this.binary(result.bytes, `${this.tid}-icpc-resolver${scope === 'all' ? '-all' : ''}.zip`);
             } else {
                 this.response.template = 'arena_resolver_export.html';
                 this.response.body = {

@@ -46,22 +46,22 @@ describe('App', () => {
     });
 
     it('Reject non-QQ addresses at registration', async () => {
-        for (const mail of ['test@example.com', 'test@qq.com.example.com', 'test@sub.qq.com']) {
+        for (const mail of ['test@example.com', '123456@qq.com.example.com', '123456@sub.qq.com', 'my.alias@qq.com', 'abc123@QQ.COM']) {
             // eslint-disable-next-line no-await-in-loop
             await agent.post('/register').send({ mail }).expect(403);
         }
     });
 
-    it('Reject an outstanding registration link for a non-QQ address', async () => {
+    it('Reject an outstanding registration link for an alias even with a numeric address in the form', async () => {
         const { TokenModel } = require('hydrooj');
-        const mail = 'legacy@example.com';
+        const mail = 'legacy@qq.com';
         const [code] = await TokenModel.add(TokenModel.TYPE_REGISTRATION, 60, {
             mail, identity: { provider: 'mail', platform: 'mail', id: mail },
         });
         try {
             await agent.get(`/register/${code}`).expect(403);
             await agent.post(`/register/${code}`)
-                .send({ ...Root, uname: Root.username, verifyPassword: Root.password, mail: 'substitute@qq.com' })
+                .send({ ...Root, uname: Root.username, verifyPassword: Root.password, mail: '123456@qq.com' })
                 .expect(403);
         } finally {
             await TokenModel.del(code, TokenModel.TYPE_REGISTRATION);
@@ -70,7 +70,7 @@ describe('App', () => {
 
     it('Create User', async () => {
         const redirect = await agent.post('/register')
-            .send({ mail: 'test@QQ.COM' })
+            .send({ mail: '123456@QQ.COM' })
             .expect(302)
             .then((res) => res.headers.location);
         await agent.post(redirect)

@@ -20,8 +20,10 @@ const hex = (id: any) => id.toHexString?.() || String(id);
 const image = (path: string) => [{ href: path, filename: path.split('/').at(-1), mime: 'image/png' }];
 export { resolverTeamId } from './contest-data';
 
-export function isResolverParticipant(row: any) {
-    return row.attend && !row.registrationCancelled && !row.unrank;
+export type ResolverScope = 'official' | 'all';
+
+export function isResolverParticipant(row: any, scope: ResolverScope = 'official') {
+    return row.attend && !row.registrationCancelled && (scope === 'all' || !row.unrank);
 }
 
 export const resolverWindowsLauncher = readFileSync(join(__dirname, 'launcher/start-resolver.cmd'), 'utf8').replace(/\r?\n/g, '\r\n');
@@ -65,7 +67,7 @@ export function buildResolverData(
     users: Record<number, any>,
     pdict: Record<number, any>,
     languages: Record<string, any>,
-    options: { now?: Date, freezeMinutes?: string | number } = {},
+    options: { now?: Date, freezeMinutes?: string | number, scope?: ResolverScope } = {},
 ) {
     const now = options.now || new Date();
     const start = +new Date(tdoc.beginAt);
@@ -75,9 +77,13 @@ export function buildResolverData(
     const freeze = resolverFreeze(tdoc, options.freezeMinutes);
     const id = hex(tdoc.docId || tdoc._id);
     if (!/^[a-f0-9]{24}$/.test(id)) throw new Error('无效的比赛编号');
-    const official = statuses.filter(isResolverParticipant);
-    const { rows, teams, organizations, groups, problems } = contestEntities(tdoc, official, users, pdict);
-    const frozenRows = ranked(official.map((row) => ({ ...row, ...score(tdoc, row.journal || [], freeze.freezeAt) })));
+    const scope = options.scope ?? 'official';
+    const participants = statuses.filter((row) => isResolverParticipant(row, scope));
+    const { rows, teams, organizations, groups, problems } = contestEntities(
+        tdoc, participants, users, pdict, (name, starred) => starred ? `⭐${name}` : name,
+    );
+    const frozenRows = ranked(participants.map((row) => ({ ...row, ...score(tdoc, row.journal || [], freeze.freezeAt) })));
+    const official = rows.filter((row) => !row.unrank);
     const medals = medalCounts(tdoc.medals);
     const submissions: any[] = [];
     const judgements: any[] = [];
@@ -164,10 +170,10 @@ export function buildResolverData(
     const awards = ['gold', 'silver', 'bronze'].map((kind, index) => ({
         id: `${kind}-medal`,
         citation: ['金牌', '银牌', '铜牌'][index],
-        team_ids: rows.filter((row) => medalFor(row, medals) === kind).map((row) => resolverTeamId(row.uid)),
+        team_ids: official.filter((row) => medalFor(row, medals) === kind).map((row) => resolverTeamId(row.uid)),
         display_mode: 'detail',
     }));
-    const fastest = firstSolvedBy(rows);
+    const fastest = firstSolvedBy(official);
     for (const problem of problems) {
         const winner = fastest.get(Number(problem.id));
         if (winner !== undefined) {
@@ -235,7 +241,9 @@ export function buildResolverData(
             replay_freeze: freeze.replay,
             source_unlocked: !!tdoc.unlocked,
             participants: rows.length,
+            scope,
             ranked_participants: rows.length,
+            official_participants: official.length,
             submissions: submissions.length,
             excluded_judgements: ignoredRuns,
             medals,

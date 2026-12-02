@@ -9,11 +9,14 @@
         <p>下载后将压缩包完整解压，在 ICPC Tools Resolver 中打开解压后的目录，即可进行赛后滚榜。</p>
         <form method="get" action="{{ resolver.url }}">
           <input type="hidden" name="download" value="1">
+          {% if resolver.replay %}<input type="hidden" name="freezeMinutes" value="{{ resolver.minutes }}">{% endif %}
           {% if not resolver.replay %}
           <p><strong>封榜时间：</strong>{{ resolver.freezeText }}（Asia/Shanghai），距比赛结束 {{ resolver.minutes }} 分钟。</p>
           {% endif %}
           <p><strong>奖牌配置：</strong>金牌 {{ resolver.medals.gold }} 名，银牌 {{ resolver.medals.silver }} 名，铜牌 {{ resolver.medals.bronze }} 名。</p>
-          <p><button class="primary rounded button" type="submit"><span class="icon icon-download"></span> 下载滚榜包</button></p>
+          <p>完整包中所有选手按成绩统一排名，打星选手姓名或队名前标有 ⭐。两个包的金银铜牌和最快解题奖都只颁给正式选手。</p>
+          <p><button class="primary rounded button" type="submit" name="scope" value="all"><span class="icon icon-download"></span> 下载完整滚榜包</button>
+            <button class="primary rounded button" type="submit" name="scope" value="official"><span class="icon icon-download"></span> 下载正式参赛滚榜包</button></p>
         </form>
       </div>
     </section>

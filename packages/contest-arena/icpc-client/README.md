@@ -8,7 +8,11 @@ also use native ranks for this feed because it omits the historical
 `hgnu-unranked` group.
 
 `hgnu-onsite.jar` is a small Java agent included in the Resolver download.
-The archive contains official participants and their submissions. The official
+The official archive contains only official participants. The full archive also
+includes starred teams and their submissions. Resolver ranks all entrants by
+score. The full archive identifies starred entrants with ⭐ immediately before
+the participant or team name, after the affiliation.
+Both archives assign medals and fastest-solving awards to official teams. The official
 award renderer merges multiple first-to-solve awards and rewrites their citations;
 the adapter keeps that merge and supplies the Chinese title `最快解题奖`.
 

@@ -6,7 +6,9 @@ const classId = (name: string) => `class-${createHash('sha256').update(name).dig
 export const resolverTeamId = (uid: number) => `team-${uid < 0 ? `g${-uid}` : uid}`;
 
 /** Shared, explicitly public ICPC team/problem metadata for live feeds and Resolver archives. */
-export function contestEntities(tdoc: any, statuses: any[], users: Record<number, any>, pdict: Record<number, any>) {
+export function contestEntities(
+    tdoc: any, statuses: any[], users: Record<number, any>, pdict: Record<number, any>, formatName = markedName,
+) {
     const active = statuses.filter((row) => row.attend && !row.registrationCancelled);
     const rows = ranked(active.map((row) => ({ ...row, ...score(tdoc, row.journal || []) })));
     const teams: any[] = [];
@@ -41,7 +43,7 @@ export function contestEntities(tdoc: any, statuses: any[], users: Record<number
             logo: image(`organizations/${organization}/logo.png`),
         });
         const teamName = row.displayName || udoc.name || udoc.displayName || udoc.uname || `Team ${row.uid}`;
-        const displayName = `${affiliation}-${markedName(teamName, row.unrank)}`;
+        const displayName = `${affiliation}-${formatName(teamName, row.unrank)}`;
         teams.push({
             id: team,
             label: String(row.uid),
