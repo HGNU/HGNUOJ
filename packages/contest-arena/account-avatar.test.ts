@@ -6,7 +6,9 @@ import test from 'node:test';
 const require = createRequire(import.meta.url);
 require('@hydrooj/register');
 const sharp = require('sharp');
-const { avatarPng, MAX_AVATAR_BYTES, qqAvatarMime, readAvatarBytes, uploadedAvatarPath }: typeof import('./account-avatar') = require('./account-avatar.ts');
+const {
+    avatarPng, MAX_AVATAR_BYTES, qqAvatarMime, readAvatarBytes, uploadedAvatarPath,
+}: typeof import('./account-avatar') = require('./account-avatar.ts');
 
 test('uploaded avatars resolve only to the same account dedicated image', () => {
     assert.equal(uploadedAvatarPath('url:/file/1688/.avatar.png', 1688), 'user/1688/.avatar.png');

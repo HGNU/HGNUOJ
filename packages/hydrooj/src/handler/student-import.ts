@@ -198,7 +198,8 @@ export class SystemStudentImportHandler extends Handler {
                 email: account?.email || '',
                 issues,
                 warnings,
-                avatarUrl: uid ? avatar({ _id: uid, avatar: account.avatar, mail: account.email }) : account ? avatar(account.avatar).replace(/^\/\//, 'https://') : '',
+                avatarUrl: uid ? avatar({ _id: uid, avatar: account.avatar, mail: account.email })
+                    : account ? avatar(account.avatar).replace(/^\/\//, 'https://') : '',
                 status: issues.length ? 'error' : draft ? 'ready' : 'created',
                 ...(uid !== undefined ? { uid } : {}),
             });
