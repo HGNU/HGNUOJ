@@ -32,7 +32,7 @@ export function medalCounts(value: any = {}) {
 export function avatarImage(value: string, gravatar = false) {
     const normalized = value.startsWith('//') ? `https:${value}` : value.replace(/^http:\/\//i, 'https://');
     // Some legacy mirrors ignore d=404 and return a generic placeholder instead.
-    if (gravatar) {
+    if (gravatar && normalized.startsWith('https://')) {
         const hash = normalized.match(/\/avatar\/([a-f0-9]{32})(?:[/?#]|$)/i)?.[1];
         return hash ? `https://www.gravatar.com/avatar/${hash}?d=404&s=64` : '/arena-assets/logo/hgnu-logo.png';
     }

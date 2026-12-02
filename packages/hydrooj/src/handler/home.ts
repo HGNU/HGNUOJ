@@ -593,7 +593,7 @@ class HomeMessagesHandler extends Handler {
             for (const target of targetArr) {
                 parsed[target] ||= {
                     _id: target,
-                    udoc: { ...udict[target], avatarUrl: avatar(udict[target].avatar) },
+                    udoc: { ...udict[target], avatarUrl: avatar(udict[target]) },
                     messages: [],
                 };
                 parsed[target].messages.push(m);
@@ -610,7 +610,7 @@ class HomeMessagesHandler extends Handler {
         this.checkPriv(PRIV.PRIV_SEND_MESSAGE);
         const udoc = await user.getById('system', uid);
         if (!udoc) throw new UserNotFoundError(uid);
-        if (udoc.avatar) udoc.avatarUrl = avatar(udoc.avatar);
+        udoc.avatarUrl = avatar(udoc);
         const mdoc = await message.send(this.user._id, uid, content, message.FLAG_UNREAD);
         this.back({ mdoc, udoc });
     }
@@ -640,7 +640,7 @@ export function apply(ctx: Context) {
         return {
             operation: 'event',
             channels: uid.map((u) => `message:${u}`),
-            payload: { udoc: { ...udoc.serialize(h) as any, avatarUrl: avatar(udoc.avatar, 128) }, mdoc },
+            payload: { udoc: { ...udoc.serialize(h) as any, avatarUrl: avatar(udoc, 128) }, mdoc },
         };
     }
 

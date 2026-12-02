@@ -69,7 +69,7 @@ async function loadContestState(tdoc: Tdoc, realtime: boolean) {
             organization: udoc.school,
             members: 'members' in udoc ? (typeof udoc.members === 'string' ? udoc.members.split(',').filter((t) => t) : udoc.members) : [],
             coach: udoc.coach,
-            badge: { url: avatar(udoc.avatar) },
+            badge: { url: avatar(udoc) },
             group: [
                 ...((udoc.group || []).filter((g) => !Number.isSafeInteger(+g))),
                 i.unrank ? 'unofficial' : 'official',

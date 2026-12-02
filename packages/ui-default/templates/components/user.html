@@ -2,7 +2,7 @@
 {% if udoc %}
 <span class="user-profile-link">
   {% if avatar %}
-    <img class="small user-profile-avatar v-center" loading="lazy" src="{{ avatarUrl(udoc.avatar|default('')) }}" width="20" height="20">
+    <img class="small user-profile-avatar v-center" loading="lazy" src="{{ avatarUrl(udoc) }}" width="20" height="20">
   {% endif %}
   {% if classname %}
     {% if udoc.class %}

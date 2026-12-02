@@ -155,7 +155,7 @@ export class User {
 
     async private() {
         const user = await new User(this._udoc, this._dudoc, this.scope).init();
-        user.avatarUrl = avatar(user.avatar, 128);
+        user.avatarUrl = avatar(user, 128);
         if (user.pinnedDomains instanceof Array) {
             const result = await Promise.allSettled(user.pinnedDomains.slice(0, 10).map((i) => domain.get(i)));
             user.domains = result.map((i) => (i.status === 'fulfilled' ? i.value : null)).filter((i) => i)

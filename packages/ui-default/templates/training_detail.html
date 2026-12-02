@@ -30,7 +30,7 @@
           <a href="{{ url('training_detail', tid=tdoc.docId, query={ uid: uid }) }}" class="menu__link{% if selectedUid == uid %} active{% endif %}"{% if selectedUid == uid %} aria-current="true"{% endif %}>
             <span class="training-participant__identity">
               <span class="training-participant__position">{{ loop.index }}</span>
-              <img class="small user-profile-avatar" alt="" loading="lazy" src="{{ avatarUrl(participant.avatar|default('')) }}" width="20" height="20">
+              <img class="small user-profile-avatar" alt="" loading="lazy" src="{{ avatarUrl(participant) }}" width="20" height="20">
               <span class="training-participant__name" title="{{ participant.name or participant.uname }}">{{ participant.name or participant.uname }}</span>
             </span>
             <span class="training-participant__stats">

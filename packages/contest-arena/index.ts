@@ -34,6 +34,7 @@ import { installParticipantManagement } from './participants';
 import { inlinePdfDisposition, scoreboardPdfDisposition } from './pdf';
 import { contestTime, juryAnswered } from './presentation';
 import { allowedLanguageIds, problemLimits, statementPdf } from './problem';
+import { installQqAvatarCache } from './qq-avatar-cache';
 import { resolverFreeze } from './resolver';
 import { accountImages, createResolverPackage } from './resolver-package';
 import { avatarImage, badgeTextColor, medalCounts, medalFor, summarize } from './scoreboard';
@@ -462,10 +463,7 @@ export class ArenaBaseHandler extends ContestDetailBaseHandler {
                 || udict[row.uid]?.uname
                 || `Team ${row.uid}`, row.unrank),
             organization: participantClass(row.uid, row.members),
-            logo: avatarImage(
-                udict[row.uid]?.avatar ? avatar(udict[row.uid].avatar, 64) : '',
-                udict[row.uid]?.avatar?.startsWith('gravatar:'),
-            ),
+            logo: avatarImage(udict[row.uid] ? avatar(udict[row.uid], 64) : '', udict[row.uid]?.avatar?.startsWith('gravatar:')),
             avatar: true,
             category: row.unrank ? 'Unofficial' : 'Participants',
             medal: own && frozen && !realtime ? '' : medalFor(row, medals),
@@ -864,7 +862,20 @@ class ArenaPageHandler extends ArenaBaseHandler {
         if (pdfScope) {
             const { images } = await accountImages(arena.rows, udict);
             const label = pdfScope === 'official' ? '正式参赛榜单' : '完整榜单';
-            const file = await scoreboardPdf(arena, label, images);
+            arena.printing = true;
+            const maxPrintColumns = 12;
+            if (arena.problems.length > maxPrintColumns) {
+                arena.printBands = [];
+                for (let i = 0; i < arena.problems.length; i += maxPrintColumns) {
+                    const end = i + maxPrintColumns;
+                    arena.printBands.push({ ...arena, printBands: undefined, problems: arena.problems.slice(i, end),
+                        rows: arena.rows.map((row) => ({ ...row, cells: row.cells.slice(i, end) })), summary: arena.summary.slice(i, end) });
+                }
+            }
+            const remaining = contestTime(arena.before ? arena.start : arena.end, arena.now).padStart(8, '0');
+            arena.printClock = arena.ended ? 'Contest over' : `${arena.before ? 'Starts in ' : ''}${remaining}`;
+            const html = String(await this.renderHTML('arena_page.html', { arena }));
+            const file = await scoreboardPdf(html, files['arena.css'], images);
             this.binary(file);
             this.response.type = 'application/pdf';
             this.response.disposition = scoreboardPdfDisposition(arena.title, label);
@@ -1070,6 +1081,7 @@ class ArenaStateHandler extends ArenaBaseHandler {
 
 export function apply(ctx: Context) {
     installRule(ctx);
+    installQqAvatarCache(ctx);
     installMode(ctx, assetVersion);
     installParticipantManagement(ctx, assetVersion);
     installBalloons(ctx, assetVersion);
