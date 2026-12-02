@@ -115,7 +115,7 @@ export function apply(ctx: Context, config: ReturnType<typeof Config>) {
                 name: udoc.uname,
                 displayName: (i.unrank ? '⭐' : '') + (udoc.displayName || udoc.uname),
                 organization: udoc.school || udoc.uname,
-                avatar: avatar(udoc.avatar),
+                avatar: new URL(avatar(udoc), SystemModel.get('server.url')).toString(),
                 group: [
                     ...(udoc.group?.filter((g) => g !== `${udoc._id}`) || []),
                     i.unrank ? 'observers' : 'participants',
@@ -236,7 +236,7 @@ export function apply(ctx: Context, config: ReturnType<typeof Config>) {
             const avatarSrc = teams.find((j) => j.organization === i)?.avatar;
             if (!avatarSrc) return;
             await zip.add(`organizations/${orgId[i]}/`, null, { directory: true });
-            await zip.add(`organizations/${orgId[i]}/photo.url`, new Zip.TextReader(`URL=${avatar(avatarSrc)}`));
+            await zip.add(`organizations/${orgId[i]}/photo.url`, new Zip.TextReader(`URL=${avatarSrc}`));
         }));
         return zip.close();
     }

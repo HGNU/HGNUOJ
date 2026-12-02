@@ -47,6 +47,11 @@
       {% endif %}
     </div>
     <div class="navbar-actions">
+      {% if arena.printing %}
+      {% set homepage = 'https://www.hgnu.org/' %}
+      <a class="btn btn-secondary btn-sm" href="{{ homepage }}">HGNUOJ</a>
+      <a class="countdown" href="{{ homepage }}"><svg><use href="#i-clock"/></svg> {{ arena.printClock }}</a>
+      {% else %}
       {% if arena.jury %}
       <a class="btn btn-success btn-sm {{ 'disabled' if not arena.canSubmit }}" href="{{ arena.links.submit }}" data-open-submit><svg><use href="#i-upload"/></svg> Submit</a>
       <a class="btn btn-secondary btn-sm" href="{{ arena.oj }}">回到HGNUOJ</a>
@@ -60,6 +65,7 @@
       <span class="arena-username" title="{{ arena.username }}"><svg><use href="#i-user"/></svg> {{ arena.username }}</span>
       {% endif %}
       <span class="countdown" aria-label="Contest time"><svg><use href="#i-clock"/></svg> <span data-countdown>--:--:--</span></span>
+      {% endif %}
     </div>
   </div>
 </nav>
@@ -132,7 +138,9 @@
   {% elif arena.view == 'jury' %}
     {% include "arena/jury.html" %}
   {% endif %}
-  {% if arena.before and arena.view == 'home' %}<span class="sr-only" data-updated role="status"></span>{% elif arena.view == 'scoreboard' %}<footer class="scoreboard-lastmod"><span data-updated>Last Update: {{ arena.updatedText }}</span>{% if not arena.restrictExit %}<a href="{{ arena.oj }}">HGNUOJ</a>{% endif %}</footer>{% else %}<footer>{% if not arena.restrictExit %}<a href="{{ arena.oj }}">HGNUOJ</a> · {% endif %}{{ arena.title }} <span data-updated>Updated just now</span></footer>{% endif %}
+  {% if not arena.printing %}
+{% if arena.before and arena.view == 'home' %}<span class="sr-only" data-updated role="status"></span>{% elif arena.view == 'scoreboard' %}<footer class="scoreboard-lastmod"><span data-updated>Last Update: {{ arena.updatedText }}</span>{% if not arena.restrictExit %}<a href="{{ arena.oj }}">HGNUOJ</a>{% endif %}</footer>{% else %}<footer>{% if not arena.restrictExit %}<a href="{{ arena.oj }}">HGNUOJ</a> · {% endif %}{{ arena.title }} <span data-updated>Updated just now</span></footer>{% endif %}
+  {% endif %}
 </main>
 <dialog id="team-dialog" class="modal-dialog" aria-labelledby="team-dialog-title"><div class="modal-header"><h2 id="team-dialog-title">Team details</h2><button type="button" data-close-dialog aria-label="Close">×</button></div><div class="modal-body"><h3 data-team-dialog-name></h3><p class="text-muted" data-team-dialog-affiliation></p><dl class="submission-info"><dt>Rank</dt><dd data-team-dialog-rank></dd><dt>Solved</dt><dd data-team-dialog-solved></dd><dt>Penalty time</dt><dd data-team-dialog-penalty></dd><dt>Category</dt><dd data-team-dialog-category></dd></dl><p data-team-dialog-members></p></div></dialog>
 {% if arena.participant and arena.problems|length %}

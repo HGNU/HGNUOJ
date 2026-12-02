@@ -64,7 +64,7 @@ export async function participantPage(handler: any) {
                 className: [...new Set(labels)].join(' / ') || '未填写班级',
                 classroom: typeof s.classroom === 'string' ? s.classroom : '',
                 seat: typeof s.seat === 'string' ? s.seat : '',
-                avatar: avatar(udoc.avatar || '', 32),
+                avatar: avatar(udoc, 32),
                 members: s.members?.length
                     ? s.members
                         .map((uid) => `${udict[uid]?.name || udict[uid]?.uname || uid} (${udict[uid]?.uname || uid})`)

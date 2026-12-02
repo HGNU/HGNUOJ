@@ -6,10 +6,12 @@ import test from 'node:test';
 const require = createRequire(import.meta.url);
 require('@hydrooj/register');
 const sharp = require('sharp');
-const { avatarPng, MAX_AVATAR_BYTES, readAvatarBytes, uploadedAvatarPath }: typeof import('./account-avatar') = require('./account-avatar.ts');
+const { avatarPng, MAX_AVATAR_BYTES, qqAvatarMime, readAvatarBytes, uploadedAvatarPath }: typeof import('./account-avatar') = require('./account-avatar.ts');
 
 test('uploaded avatars resolve only to the same account dedicated image', () => {
     assert.equal(uploadedAvatarPath('url:/file/1688/.avatar.png', 1688), 'user/1688/.avatar.png');
+    assert.equal(uploadedAvatarPath('url:/file/1688/.avatar.jpg', 1688), 'user/1688/.avatar.jpg');
+    assert.equal(uploadedAvatarPath('url:/file/1689/.avatar.jpg', 1688), '');
     for (const value of [
         'url:/file/1689/.avatar.png', 'url:/file/1688/private.txt', 'url:/file/1688/../.avatar.png',
         'url:/file/1688/%2eavatar.png', 'url:/file/1688/.avatar.png?target=private', 'url://localhost/file/1688/.avatar.png',
@@ -35,6 +37,16 @@ test('avatars reject non-raster, invalid, oversized and extreme-dimension input'
         await sharp({ create: { width: 4097, height: 1, channels: 3, background: 'red' } }).png().toBuffer()]) {
         await assert.rejects(avatarPng(bytes));
     }
+});
+
+test('QQ originals keep their dimensions for offline portraits while PDF thumbnails stay small', async () => {
+    const original = await sharp({ create: { width: 568, height: 568, channels: 3, background: '#226688' } }).webp().toBuffer();
+    assert.equal(await qqAvatarMime(original), 'image/webp');
+    const portrait = await sharp(await avatarPng(original, MAX_AVATAR_BYTES, true)).metadata();
+    const thumbnail = await sharp(await avatarPng(original)).metadata();
+    assert.deepEqual([portrait.width, portrait.height], [568, 568]);
+    assert.deepEqual([thumbnail.width, thumbnail.height], [160, 160]);
+    await assert.rejects(qqAvatarMime(Buffer.from('invalid image')));
 });
 
 test('uploaded avatar streams are bounded, timed out and closed', async () => {

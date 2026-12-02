@@ -2398,13 +2398,6 @@ __metadata:
   languageName: node
   linkType: hard
 
-"@embedpdf/fonts-sc@npm:1.0.0":
-  version: 1.0.0
-  resolution: "@embedpdf/fonts-sc@npm:1.0.0"
-  checksum: 10c0/2a5126390f9947656162601e3f0b3163eee5c2d362f0115d6d54137835265a3a672f98e6399e0c8efbe506546216f692d870d71e3803c0f2a18b631fd262cd34
-  languageName: node
-  linkType: hard
-
 "@emnapi/core@npm:2.0.0-beta.2":
   version: 2.0.0-beta.2
   resolution: "@emnapi/core@npm:2.0.0-beta.2"
@@ -3403,10 +3396,8 @@ __metadata:
   version: 0.0.0-use.local
   resolution: "@hgnuoj/contest-arena@workspace:packages/contest-arena"
   dependencies:
-    "@embedpdf/fonts-sc": "npm:1.0.0"
-    "@types/pdfkit": "npm:0.17.7"
     exceljs: "npm:4.4.0"
-    pdfkit: "npm:0.21.0"
+    playwright-core: "npm:1.56.1"
     sharp: "npm:0.34.5"
   peerDependencies:
     "@hydrooj/ui-default": "workspace:^"
@@ -4898,13 +4889,6 @@ __metadata:
   languageName: node
   linkType: hard
 
-"@noble/ciphers@npm:^2.4.0":
-  version: 2.4.0
-  resolution: "@noble/ciphers@npm:2.4.0"
-  checksum: 10c0/f8c0cfec0c96554a379385e0a851e4f4eb3ceb1ac645885d8f94f6e75b8d56233e4a434413cb2bf37ec08960cc05dad1ddf98d25311e990ea6505c56a1c1ca95
-  languageName: node
-  linkType: hard
-
 "@noble/hashes@npm:1.8.0, @noble/hashes@npm:^1.1.5":
   version: 1.8.0
   resolution: "@noble/hashes@npm:1.8.0"
@@ -4912,7 +4896,7 @@ __metadata:
   languageName: node
   linkType: hard
 
-"@noble/hashes@npm:2.4.0, @noble/hashes@npm:^2.4.0":
+"@noble/hashes@npm:2.4.0":
   version: 2.4.0
   resolution: "@noble/hashes@npm:2.4.0"
   checksum: 10c0/f5820a38c52886073a69722a030688ad188bbacb822d01554545371259961c2b916266c57c013c2ce5a0d78aec977142fc68fd2a79be4c97b0644fcee9bb35f6
@@ -7414,15 +7398,6 @@ __metadata:
   languageName: node
   linkType: hard
 
-"@types/pdfkit@npm:0.17.7":
-  version: 0.17.7
-  resolution: "@types/pdfkit@npm:0.17.7"
-  dependencies:
-    "@types/node": "npm:*"
-  checksum: 10c0/8cb673dce63d153c10bd0d6c4bff7ef919343d752a2d84f36bb1464ae4d73310b3c39ab330d4a8203c6ea4e60aff0112c2454f153e8a08b0d82b28b3b0b38fb8
-  languageName: node
-  linkType: hard
-
 "@types/qrcode@npm:^1.5.6":
   version: 1.5.6
   resolution: "@types/qrcode@npm:1.5.6"
@@ -9587,13 +9562,6 @@ __metadata:
   languageName: node
   linkType: hard
 
-"brotli@npm:^2.1.0":
-  version: 2.2.0
-  resolution: "brotli@npm:2.2.0"
-  checksum: 10c0/0dc01d904f810bed00c625ed0585cd68de90f12f70a03087ac44691f4d3202dd883c6399a2a23c543bf727cdc4f18242405e3408e078cd914a015cd4ccc756c8
-  languageName: node
-  linkType: hard
-
 "browser-update@npm:^3.3.63":
   version: 3.3.63
   resolution: "browser-update@npm:3.3.63"
@@ -11075,13 +11043,6 @@ __metadata:
     asap: "npm:^2.0.0"
     wrappy: "npm:1"
   checksum: 10c0/8a870ed42eade9a397e6141fe5c025148a59ed52f1f28b1db5de216b4d57f0af7a257070c3af7ce3d5508c1ce9dd5009028a76f4b2cc9370dc56551d2355fad8
-  languageName: node
-  linkType: hard
-
-"dfa@npm:^2.0.0":
-  version: 2.0.0
-  resolution: "dfa@npm:2.0.0"
-  checksum: 10c0/5fd496b5c64e6f664b1798676537a07fc254911d0b5b754b7ab1583fc2ebe461ea64f4e3eeee9f9fbd5530fe9eb294a1dcf83d9b3a4d49eff6de619626713990
   languageName: node
   linkType: hard
 
@@ -13061,13 +13022,6 @@ __metadata:
   languageName: node
   linkType: hard
 
-"fflate@npm:^0.8.3":
-  version: 0.8.3
-  resolution: "fflate@npm:0.8.3"
-  checksum: 10c0/eab181ca37f5348ae76d4b6f840e0026e30220e33153289ac942222d8b9638237d486507dbcc09878d724095bd354993a2ee48bbee99c8f2c6440d4448719aa7
-  languageName: node
-  linkType: hard
-
 "file-entry-cache@npm:11.1.5 || >11.1.6 <12":
   version: 11.1.5
   resolution: "file-entry-cache@npm:11.1.5"
@@ -13244,20 +13198,6 @@ __metadata:
     debug:
       optional: true
   checksum: 10c0/0ad440d1d921ce8d7e8cbb3a2f25a15e682086209eb49a84cf2f1d5960d0f238b697d5613893f72e7deb9c915f0bc4c7924f04a0e0c5544b8b7d3b797af5121d
-  languageName: node
-  linkType: hard
-
-"fontkit@npm:^3.0.0":
-  version: 3.0.0
-  resolution: "fontkit@npm:3.0.0"
-  dependencies:
-    brotli: "npm:^2.1.0"
-    dfa: "npm:^2.0.0"
-    fflate: "npm:^0.8.3"
-    restructure: "npm:^3.0.2"
-    unicode-properties: "npm:^2.0.1"
-    unicode-trie: "npm:^3.0.0"
-  checksum: 10c0/7f9f06c14cbf7fcb1e407094f399459e84a7b5188d5fcc85cc6e4a99ba4e00c73b051e1a4275b90e1654d9b73c25213503c493cbb9ffc79e1547e832a4b3c825
   languageName: node
   linkType: hard
 
@@ -15888,15 +15828,6 @@ __metadata:
     lightningcss-win32-x64-msvc:
       optional: true
   checksum: 10c0/ce1f8279fbae636dbf37fa6e7385d5f98ed881d72af3362f24afbd4685e19c1fcdfecf17e5dd77f2ebee3d0c23ade276230d85842d07292229a2cffba8ff20a3
-  languageName: node
-  linkType: hard
-
-"linebreak@npm:^2.0.0":
-  version: 2.1.0
-  resolution: "linebreak@npm:2.1.0"
-  dependencies:
-    unicode-trie: "npm:^3.0.0"
-  checksum: 10c0/9f4648f57a0e5c42e54673908f333fed05a93b1f935a2d499ef62eee3deb80c68524ce7cf3d4657baa6a82cdbef069bd4a76cc27aa510808fb476530edeb6cdf
   languageName: node
   linkType: hard
 
@@ -18861,20 +18792,6 @@ __metadata:
   languageName: node
   linkType: hard
 
-"pdfkit@npm:0.21.0":
-  version: 0.21.0
-  resolution: "pdfkit@npm:0.21.0"
-  dependencies:
-    "@noble/ciphers": "npm:^2.4.0"
-    "@noble/hashes": "npm:^2.4.0"
-    fflate: "npm:^0.8.3"
-    fontkit: "npm:^3.0.0"
-    linebreak: "npm:^2.0.0"
-    png-js: "npm:^3.0.0"
-  checksum: 10c0/ee1a253b55103eb6492033fd7166f863c2f719934b847bd15b016a0e2158b6ad6572f70d1174988dd890bb500fe47328bd7c5cc310b946714d37de6112986767
-  languageName: node
-  linkType: hard
-
 "peberminta@npm:^0.10.0":
   version: 0.10.0
   resolution: "peberminta@npm:0.10.0"
@@ -19028,19 +18945,19 @@ __metadata:
   languageName: node
   linkType: hard
 
+"playwright-core@npm:1.56.1":
+  version: 1.56.1
+  resolution: "playwright-core@npm:1.56.1"
+  bin:
+    playwright-core: cli.js
+  checksum: 10c0/ffd40142b99c68678b387445d5b42f1fee4ab0b65d983058c37f342e5629f9cdbdac0506ea80a0dfd41a8f9f13345bad54e9a8c35826ef66dc765f4eb3db8da7
+  languageName: node
+  linkType: hard
+
 "pluralize@npm:^8.0.0":
   version: 8.0.0
   resolution: "pluralize@npm:8.0.0"
   checksum: 10c0/2044cfc34b2e8c88b73379ea4a36fc577db04f651c2909041b054c981cd863dd5373ebd030123ab058d194ae615d3a97cfdac653991e499d10caf592e8b3dc33
-  languageName: node
-  linkType: hard
-
-"png-js@npm:^3.0.0":
-  version: 3.0.0
-  resolution: "png-js@npm:3.0.0"
-  dependencies:
-    fflate: "npm:^0.8.3"
-  checksum: 10c0/b524df90a94da2e0895f985131a48526ab79ca09acbb7c16b5f09d4e1c7671f9c745a9b971bcbc9a2b76d592387b5a3212008204493ca408a7952a673f7e64f9
   languageName: node
   linkType: hard
 
@@ -20127,13 +20044,6 @@ __metadata:
     onetime: "npm:^7.0.0"
     signal-exit: "npm:^4.1.0"
   checksum: 10c0/c2ba89131eea791d1b25205bdfdc86699767e2b88dee2a590b1a6caa51737deac8bad0260a5ded2f7c074b7db2f3a626bcf1fcf3cdf35974cbeea5e2e6764f60
-  languageName: node
-  linkType: hard
-
-"restructure@npm:^3.0.2":
-  version: 3.0.2
-  resolution: "restructure@npm:3.0.2"
-  checksum: 10c0/f13536c094ba40a9af704e6a9fc030afd48d6112e9a3bec5f9cf5bad50416a22a7cf9aaece542bbac8c82204ad4901bf455e6204613abedbc075bc221ea6bdef
   languageName: node
   linkType: hard
 
@@ -22459,28 +22369,10 @@ __metadata:
   languageName: node
   linkType: hard
 
-"unicode-properties@npm:^2.0.1":
-  version: 2.0.2
-  resolution: "unicode-properties@npm:2.0.2"
-  dependencies:
-    unicode-trie: "npm:^3.0.0"
-  checksum: 10c0/1a7f12ffe2da22982c64aba546d67742e84626f96092b193f87540a485ffa13dd1e7822537c808a79d93ab4161a8976efa4e0b3babc7e9aaeedd1bc539e17ef4
-  languageName: node
-  linkType: hard
-
 "unicode-property-aliases-ecmascript@npm:^2.0.0":
   version: 2.2.0
   resolution: "unicode-property-aliases-ecmascript@npm:2.2.0"
   checksum: 10c0/b338529831c988ac696f2bdbcd4579d1c5cc844b24eda7269973c457fa81989bdb49a366af37a448eb1a60f1dae89559ea2a5854db2797e972a0162eee0778c6
-  languageName: node
-  linkType: hard
-
-"unicode-trie@npm:^3.0.0":
-  version: 3.0.0
-  resolution: "unicode-trie@npm:3.0.0"
-  dependencies:
-    fflate: "npm:^0.8.3"
-  checksum: 10c0/a4157a9cbf48a5ae4bc0991ce3118fa26dece823b856c9fb6979d0dec78aae40498f1d60fb56dd0ebba7d5c07db5674bc1cd223cb93fdb3c26fbf6dc1585948a
   languageName: node
   linkType: hard
 

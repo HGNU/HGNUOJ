@@ -299,6 +299,11 @@ invalidates earlier cursors. Credential reset or disable revokes old connections
 regenerate the startup package after a reset. The API neither accepts contest
 writes nor changes standings, RP or the source contest's freeze state.
 
+Scoreboard PDF downloads print the arena HTML and its print stylesheet in sandboxed Chromium.
+Install the matching browser with `yarn workspace @hgnuoj/contest-arena exec playwright-core install chromium`
+under the non-root service account, or set `HGNU_SCOREBOARD_CHROMIUM` to its Chromium executable.
+Install CJK fonts on the render host for Chinese team names.
+
 Run `yarn test:arena` for the arena's tests. The journal's restart, interrupted
 commit, fencing and concurrency test additionally runs when
 `HGNU_ARENA_TEST_MONGO` points to a disposable Mongo database. It creates and drops

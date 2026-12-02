@@ -688,7 +688,7 @@ const UserApi = {
             const result = [];
             if (maybeId.length) {
                 const udocs = await user.getList(arg.domainId, maybeId.map((i) => +i));
-                for (const i in udocs) udocs[i].avatarUrl = avatar(udocs[i].avatar);
+                for (const i in udocs) udocs[i].avatarUrl = avatar(udocs[i]);
                 result.push(...Object.values(udocs));
             }
             const notFound = auto.filter((i) => !result.find((j) => j._id === +i));
@@ -712,7 +712,7 @@ const UserApi = {
             udocs.unshift(udoc);
         }
         for (const i in udocs) {
-            udocs[i].avatarUrl = avatar(udocs[i].avatar);
+            udocs[i].avatarUrl = avatar(udocs[i]);
         }
         return udocs;
     }),

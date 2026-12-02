@@ -71,6 +71,8 @@ test('missing/failed avatars use the HGNU logo and Gravatar does not return its 
     assert.equal(avatarImage('https://example.org/avatar/hash?d=mm&s=64'), 'https://example.org/avatar/hash?d=404&s=64');
     assert.equal(avatarImage('//q1.qlogo.cn/g?b=qq&nk=12345&s=160'), 'https://q1.qlogo.cn/g?b=qq&nk=12345&s=160');
     assert.equal(avatarImage('/file/3/avatar.png'), '/file/3/avatar.png');
+    assert.equal(avatarImage('/account-avatar/3/abcdef', true), '/account-avatar/3/abcdef');
+    assert.equal(avatarImage('/arena-assets/logo/hgnu-logo.png', true), '/arena-assets/logo/hgnu-logo.png');
     assert.equal(avatarImage('javascript:alert(1)'), '/arena-assets/logo/hgnu-logo.png');
     assert.equal(
         avatarImage('https://dn-qiniu-avatar.qbox.me/avatar/1a49b5cf98405758f9f671da3f89d3a6?d=mm&s=64', true),

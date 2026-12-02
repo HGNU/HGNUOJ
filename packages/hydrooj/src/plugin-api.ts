@@ -49,7 +49,7 @@ export type { CompileCtx, RenderCtx, Renderer, StatementEntry } from './lib/cont
 export { default as mime } from './lib/mime';
 export { default as difficultyAlgorithm } from './lib/difficulty';
 export { default as rating, selectRatingContests } from './lib/rating';
-export { default as avatar } from './lib/avatar';
+export { default as avatar, qqAvatarSource, schoolAvatar } from './lib/avatar';
 export { parseConfig as testdataConfig } from './lib/testdataConfig';
 export { sendMail } from './lib/mail';
 export { UiContextBase } from './service/layers/base';

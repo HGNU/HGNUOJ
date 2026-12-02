@@ -1,12 +1,11 @@
 /* eslint-disable no-await-in-loop -- Bound image downloads and preserve deterministic archive order. */
-import { lookup } from 'dns/promises';
 import { readFileSync } from 'fs';
-import { get } from 'https';
-import { BlockList } from 'net';
 import { join } from 'path';
-import { avatar, ContestModel, ProblemModel, RecordModel, SettingModel, StorageModel, UserModel, Zip } from 'hydrooj';
-import { avatarPng, MAX_AVATAR_BYTES, readAvatarBytes, uploadedAvatarPath } from './account-avatar';
+import { avatar, ContestModel, ProblemModel, qqAvatarSource, RecordModel, SettingModel, StorageModel, UserModel, Zip } from 'hydrooj';
+import { avatarPng, MAX_AVATAR_BYTES, MAX_UPLOADED_AVATAR_BYTES, readAvatarBytes, uploadedAvatarPath } from './account-avatar';
 import { icpcClientAdapter } from './client-compat';
+import { downloadImage } from './download-avatar';
+import { readQqAvatar } from './qq-avatar-cache';
 import { buildResolverData, isResolverParticipant, resolverTeamId, resolverWindowsBootstrap, resolverWindowsLauncher } from './resolver';
 import { avatarImage } from './scoreboard';
 import { finalizedSnapshot } from './scoring';
@@ -16,104 +15,33 @@ interface Image {
     extension: string;
     mime: string;
 }
-const blocked = new BlockList();
-for (const [address, prefix] of [
-    ['0.0.0.0', 8],
-    ['10.0.0.0', 8],
-    ['100.64.0.0', 10],
-    ['127.0.0.0', 8],
-    ['169.254.0.0', 16],
-    ['172.16.0.0', 12],
-    ['192.0.0.0', 24],
-    ['192.168.0.0', 16],
-    ['198.18.0.0', 15],
-    ['224.0.0.0', 4],
-    ['240.0.0.0', 4],
-] as [string, number][]) { blocked.addSubnet(address, prefix); }
-const globalV6 = new BlockList();
-globalV6.addSubnet('2000::', 3, 'ipv6');
-blocked.addSubnet('2001:db8::', 32, 'ipv6');
 const imageCache = new Map<string, { image: Image, expires: number }>();
 
-/** Fetch only public HTTPS images, pinning DNS and checking every redirect. No session is sent. */
-async function downloadImage(input: string, signal: AbortSignal, redirects = 0): Promise<Buffer> {
-    const url = new URL(input);
-    if (url.protocol !== 'https:' || url.username || url.password || (url.port && url.port !== '443') || redirects > 3) {
-        throw new Error('Invalid avatar URL');
-    }
-    const host = url.hostname.replace(/^\[|\]$/g, '');
-    const addresses = await Promise.race([
-        lookup(host, { all: true }),
-        new Promise<never>((_, reject) =>
-            signal.addEventListener('abort', () => reject(new Error('Avatar timeout')), { once: true }),
-        ),
-    ]);
-    if (
-        !addresses.length
-        || addresses.some((item) =>
-            item.family === 4
-                ? blocked.check(item.address)
-                : !globalV6.check(item.address, 'ipv6') || blocked.check(item.address, 'ipv6'),
-        )
-    ) { throw new Error('Non-public avatar address'); }
-    signal.throwIfAborted();
-    const address = addresses.find((item) => item.family === 4) || addresses[0];
-    return new Promise<Buffer>((resolve, reject) => {
-        const request = get(
-            url,
-            {
-                signal,
-                family: address.family,
-                agent: false,
-                lookup: (_hostname, _options, callback) => callback(null, address.address, address.family),
-                headers: { Accept: 'image/png,image/jpeg,image/webp,image/gif', 'User-Agent': 'HGNUOJ-Resolver-Export' },
-            },
-            (response) => {
-                if ([301, 302, 303, 307, 308].includes(response.statusCode) && response.headers.location) {
-                    response.resume();
-                    downloadImage(new URL(response.headers.location, url).toString(), signal, redirects + 1).then(
-                        resolve,
-                        reject,
-                    );
-                    return;
-                }
-                if (response.statusCode !== 200 || Number(response.headers['content-length'] || 0) > MAX_AVATAR_BYTES) {
-                    response.resume();
-                    reject(new Error('Avatar unavailable'));
-                    return;
-                }
-                const chunks: Buffer[] = [];
-                let size = 0;
-                response.on('error', reject);
-                response.on('data', (chunk: Buffer) => {
-                    size += chunk.length;
-                    if (size > MAX_AVATAR_BYTES) {
-                        response.destroy(new Error('Avatar too large'));
-                        return;
-                    }
-                    chunks.push(chunk);
-                });
-                response.on('end', () => resolve(Buffer.concat(chunks)));
-            },
-        );
-        request.on('error', reject);
-    });
-}
-
-export async function accountImage(udoc: any, fallback: Image) {
+export async function accountImage(udoc: any, fallback: Image, fullSize = false) {
     try {
+        const qq = udoc && qqAvatarSource(udoc);
+        if (qq) {
+            const photo = await readQqAvatar(qq.uid, qq.key);
+            if (!photo) return { image: fallback, fallback: true };
+            if (fullSize && ['image/jpeg', 'image/png'].includes(photo.mime)) {
+                return { image: { ...photo, extension: photo.mime === 'image/png' ? 'png' : 'jpg' }, fallback: false };
+            }
+            const bytes = await avatarPng(photo.bytes, MAX_UPLOADED_AVATAR_BYTES, fullSize);
+            return { image: { bytes, extension: 'png', mime: 'image/png' }, fallback: false };
+        }
         const localPath = uploadedAvatarPath(udoc?.avatar, udoc?._id);
-        const source = avatarImage(udoc?.avatar ? avatar(udoc.avatar, 160) : '', udoc?.avatar?.startsWith('gravatar:'));
+        const source = avatarImage(udoc ? avatar(udoc, 160) : '', udoc?.avatar?.startsWith('gravatar:'));
         const meta = localPath ? await StorageModel.getMeta(localPath) : null;
-        if (localPath && (!meta || !meta.size || meta.size > MAX_AVATAR_BYTES)) throw new Error('Invalid uploaded avatar');
+        const maxBytes = localPath ? MAX_UPLOADED_AVATAR_BYTES : MAX_AVATAR_BYTES;
+        if (localPath && (!meta || !meta.size || meta.size > maxBytes)) throw new Error('Invalid uploaded avatar');
         if (!localPath && !source.startsWith('https://')) return { image: fallback, fallback: true };
         const key = localPath ? `storage:${localPath}:${meta?.etag}:${meta?.lastModified}` : source;
         const cached = imageCache.get(key);
         if (cached && cached.expires > Date.now()) return { image: cached.image, fallback: false };
         const bytes = localPath
-            ? await readAvatarBytes(await StorageModel.get(localPath))
+            ? await readAvatarBytes(await StorageModel.get(localPath), 5000, maxBytes)
             : await downloadImage(source, AbortSignal.timeout(5000));
-        const image = { bytes: await avatarPng(bytes), extension: 'png', mime: 'image/png' };
+        const image = { bytes: await avatarPng(bytes, maxBytes), extension: 'png', mime: 'image/png' };
         if (imageCache.size >= 256) imageCache.delete(imageCache.keys().next().value);
         imageCache.set(key, { image, expires: Date.now() + 3600000 });
         return { image, fallback: false };
@@ -122,7 +50,7 @@ export async function accountImage(udoc: any, fallback: Image) {
     }
 }
 
-export async function accountImages(rows: { uid: number }[], users: Record<number, any>) {
+export async function accountImages(rows: { uid: number }[], users: Record<number, any>, fullSize = false) {
     const fallback: Image = { bytes: readFileSync(join(__dirname, 'frontend', 'hgnu-logo.png')), extension: 'png', mime: 'image/png' };
     const images = new Map<number, Image>();
     let cursor = 0;
@@ -130,7 +58,7 @@ export async function accountImages(rows: { uid: number }[], users: Record<numbe
     await Promise.all(Array.from({ length: Math.min(6, rows.length) }, async () => {
         while (cursor < rows.length) {
             const { uid } = rows[cursor++];
-            const result = await accountImage(users[uid], fallback);
+            const result = await accountImage(users[uid], fallback, fullSize);
             if (result.fallback) fallbackCount++;
             images.set(uid, result.image);
         }
@@ -153,7 +81,7 @@ export async function createResolverPackage(tdoc: any, freezeMinutes?: string | 
         ProblemModel.getList(tdoc.domainId, tdoc.pids, true, true, ProblemModel.PROJECTION_CONTEST_DETAIL),
     ]);
     const data = buildResolverData(tdoc, statuses, users, problems, SettingModel.langs, { freezeMinutes });
-    const { images, fallback, fallbackCount } = await accountImages(data.rows, users);
+    const { images, fallback, fallbackCount } = await accountImages(data.rows, users, true);
     const teamImages = new Map([...images].map(([uid, image]) => [resolverTeamId(uid), image]));
     const files = new Map<string, Buffer>([['contest/logo.png', fallback.bytes]]);
     files.set('hgnu-onsite.jar', icpcClientAdapter());
