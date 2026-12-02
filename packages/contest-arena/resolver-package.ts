@@ -6,8 +6,8 @@ import { avatarPng, MAX_AVATAR_BYTES, MAX_UPLOADED_AVATAR_BYTES, readAvatarBytes
 import { icpcClientAdapter } from './client-compat';
 import { downloadImage } from './download-avatar';
 import { readQqAvatar } from './qq-avatar-cache';
-import { buildResolverData, isResolverParticipant, resolverTeamId, resolverWindowsBootstrap, resolverWindowsLauncher } from './resolver';
 import type { ResolverScope } from './resolver';
+import { buildResolverData, isResolverParticipant, resolverTeamId, resolverWindowsBootstrap, resolverWindowsLauncher } from './resolver';
 import { avatarImage } from './scoreboard';
 import { finalizedSnapshot } from './scoring';
 
