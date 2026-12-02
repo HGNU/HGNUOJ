@@ -29,7 +29,7 @@ function usesRegistrationAvatar(account: AvatarAccount) {
 export function qqFromValue(value: unknown): string {
     if (typeof value !== 'string') return '';
     const raw = value.trim();
-    const match = /^([1-9]\d{4,12})(?:@qq\.com)?$/i.exec(raw);
+    const match = /^([1-9]\d{4,19})(?:@qq\.com)?$/i.exec(raw);
     return match ? match[1] : '';
 }
 

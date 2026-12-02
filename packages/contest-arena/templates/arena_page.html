@@ -94,6 +94,7 @@
   {% elif arena.view == 'scoreboard' %}
     <h1 class="sr-only">Scoreboard</h1>
     <div data-arena-live="scoreboard-status">{% include "arena/scoreboard-status.html" %}</div>
+    {% if not arena.printing %}
     <div class="scoreboard-toolbar">
       <details class="scoreboard-filters"><summary class="btn btn-outline-secondary btn-sm"><svg><use href="#i-filter"/></svg> <span data-filter-label>Filter</span><span class="caret"></span></summary>
         <div class="scoreboard-filter-panel">
@@ -104,6 +105,7 @@
         </div>
       </details>
       <div class="scoreboard-tools">
+        <label class="auto-refresh"><input type="checkbox" role="switch" data-highlight-starred> 高亮打星选手</label>
         {% if arena.jury %}
         <details class="scoreboard-export"><summary class="btn btn-outline-secondary btn-sm"><svg><use href="#i-pdf"/></svg> 导出 PDF<span class="caret"></span></summary>
           <div class="scoreboard-export-menu">
@@ -115,7 +117,8 @@
         <span class="team-count" data-team-count>{{ arena.rows|length }} teams</span><label class="auto-refresh"><input type="checkbox" data-auto-refresh checked> Auto refresh</label><button type="button" class="btn btn-outline-secondary btn-sm" data-refresh title="Refresh scoreboard"><svg><use href="#i-refresh"/></svg><span class="sr-only">Refresh</span></button>{% if arena.jury %}<a class="btn btn-outline-secondary btn-sm" href="{{ arena.links.scoreboard }}{{ '' if arena.realtime else '?realtime=1' }}">{{ 'Public scoreboard' if arena.realtime else 'Jury scoreboard' }}</a>{% endif %}
       </div>
     </div>
-    <div data-arena-live="scoreboard">{% include "arena/scoreboard.html" %}</div>
+    {% endif %}
+    <div data-arena-live="scoreboard"{% if arena.highlightStarred %} class="highlight-starred"{% endif %}>{% include "arena/scoreboard.html" %}</div>
   {% elif arena.view == 'problems' %}
     <h1 class="contest-page-title">{{ arena.title }} problems{% if arena.statement %} <a class="btn btn-secondary" role="button" href="{{ arena.statement }}" target="_blank" rel="noopener"><svg><use href="#i-pdf"/></svg> problemset</a>{% endif %}</h1><div class="contest-container"><div class="problem-grid">
       {% for p in arena.problems %}<section class="contest-card problem-card"><div class="contest-card-body"><h2><span class="problem-badge" style="background:{{ p.color }};color:{{ p.textColor }}">{{ p.label }}</span></h2><h3>{{ p.title }}</h3><p class="problem-limits">Limits: {{ p.time }} / {{ p.memory }}</p><p class="problem-limits">Type: {{ p.type }}</p><div class="problem-card-submit">{% if arena.participant %}<a class="btn btn-success {{ 'disabled' if not arena.canSubmit }}" href="{{ p.submit }}" data-open-submit data-problem="{{ p.pid }}"><svg><use href="#i-upload"/></svg> Submit</a>{% endif %}</div><div class="problem-card-links"><a class="btn btn-secondary" href="{{ p.url }}"{% if p.pdf %} target="_blank" rel="noopener"{% endif %}><svg><use href="{{ "#i-pdf" if p.pdf else "#i-book" }}"/></svg> statement</a></div>{% if p.attachments|length %}<div class="problem-card-files">{% for file in p.attachments %}<a class="btn btn-outline-secondary btn-sm" href="{{ file.url }}">{{ file.label or file.name }}</a>{% endfor %}</div>{% endif %}</div></section>{% endfor %}

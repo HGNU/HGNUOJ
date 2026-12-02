@@ -47,6 +47,8 @@ test('scoreboard PDF links are visible only to the jury and preserve the selecte
     const arena = { view: 'scoreboard', links: { scoreboard: '/standings' }, problems: [], rows: [] };
     for (const role of [{ publicInterface: true }, { participant: true }]) {
         const html = env.render('arena_page.html', { arena: { ...arena, ...role } });
+        assert.match(html, /role="switch" data-highlight-starred> 高亮打星选手/);
+        assert.doesNotMatch(html, /class="highlight-starred"/);
         assert.doesNotMatch(html, /class="scoreboard-export"|\?pdf=/);
     }
     for (const realtime of [false, true]) {
@@ -54,6 +56,11 @@ test('scoreboard PDF links are visible only to the jury and preserve the selecte
         for (const scope of ['official', 'all']) {
             assert(html.includes(`href="/standings?pdf=${scope}${realtime ? '&amp;realtime=1' : ''}"`));
         }
+    }
+    for (const highlightStarred of [false, true]) {
+        const html = env.render('arena_page.html', { arena: { ...arena, jury: true, printing: true, highlightStarred } });
+        assert.doesNotMatch(html, /高亮打星选手|data-highlight-starred/);
+        assert.equal(html.includes('class="highlight-starred"'), highlightStarred);
     }
 });
 

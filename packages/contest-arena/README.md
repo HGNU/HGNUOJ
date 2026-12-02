@@ -235,9 +235,11 @@ local account images, class captions and a usage guide. Exports are read-only:
 neither downloading nor resolving changes the source contest, RP or its public
 freeze state. If the contest never froze, the export uses a replay-only freeze
 duration of 60 minutes, bounded by the contest duration.
-The archive includes active official entrants, their submissions, judgements
-and images. Pending judgements from those entrants block export. The frozen
-and final standings, medals and fastest-solving awards use that same roster.
+The official archive includes active official entrants, their submissions, judgements
+and images. The full archive also includes active starred entrants. Pending judgements
+from entrants in the selected archive block export. The full replay ranks all entrants
+by score and places ⭐ before a starred entrant's name, after the affiliation.
+Both archives use the same official ranking for medals and official submissions for fastest solves.
 All three medal definitions are explicit, even when a band has zero recipients,
 so Resolver cannot replace the configured counts with default awards. After
 the ceremony an administrator can use the existing scoreboard-unfreeze action.

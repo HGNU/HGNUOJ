@@ -6,6 +6,7 @@ import { avatarPng, MAX_AVATAR_BYTES, MAX_UPLOADED_AVATAR_BYTES, readAvatarBytes
 import { icpcClientAdapter } from './client-compat';
 import { downloadImage } from './download-avatar';
 import { readQqAvatar } from './qq-avatar-cache';
+import type { ResolverScope } from './resolver';
 import { buildResolverData, isResolverParticipant, resolverTeamId, resolverWindowsBootstrap, resolverWindowsLauncher } from './resolver';
 import { avatarImage } from './scoreboard';
 import { finalizedSnapshot } from './scoring';
@@ -66,7 +67,7 @@ export async function accountImages(rows: { uid: number }[], users: Record<numbe
     return { images, fallback, fallbackCount };
 }
 
-export async function createResolverPackage(tdoc: any, freezeMinutes?: string | number) {
+export async function createResolverPackage(tdoc: any, freezeMinutes?: string | number, scope: ResolverScope = 'official') {
     const statuses = await ContestModel.getMultiStatus(tdoc.domainId, {
         docId: tdoc.docId,
         registrationCancelled: { $in: [true, false, null] },
@@ -74,13 +75,16 @@ export async function createResolverPackage(tdoc: any, freezeMinutes?: string | 
     const records = await RecordModel.getMulti(tdoc.domainId, { contest: tdoc.docId })
         .project({ _id: 1, uid: 1, pid: 1, status: 1, submittedAt: 1 })
         .toArray();
-    if (!finalizedSnapshot(tdoc, statuses, records, 'ranked')) { throw new Error('正式选手的评测记录与比赛日志尚未同步，请评测完成后再导出'); }
-    const ids = [...new Set(statuses.filter(isResolverParticipant).flatMap((row) => [row.uid, ...(row.members || [])]))];
+    if (!finalizedSnapshot(tdoc, statuses, records, scope === 'all' ? 'all' : 'ranked')) {
+        throw new Error('所选范围内的评测记录与比赛日志尚未同步，请评测完成后再导出');
+    }
+    const participants = statuses.filter((row) => isResolverParticipant(row, scope));
+    const ids = [...new Set(participants.flatMap((row) => [row.uid, ...(row.members || [])]))];
     const [users, problems] = await Promise.all([
         UserModel.getListForRender(tdoc.domainId, ids, false),
         ProblemModel.getList(tdoc.domainId, tdoc.pids, true, true, ProblemModel.PROJECTION_CONTEST_DETAIL),
     ]);
-    const data = buildResolverData(tdoc, statuses, users, problems, SettingModel.langs, { freezeMinutes });
+    const data = buildResolverData(tdoc, statuses, users, problems, SettingModel.langs, { freezeMinutes, scope });
     const { images, fallback, fallbackCount } = await accountImages(data.rows, users, true);
     const teamImages = new Map([...images].map(([uid, image]) => [resolverTeamId(uid), image]));
     const files = new Map<string, Buffer>([['contest/logo.png', fallback.bytes]]);
@@ -137,7 +141,8 @@ export async function createResolverPackage(tdoc: any, freezeMinutes?: string | 
                 `回放封榜时刻（UTC）：${data.manifest.freeze_at}`,
                 data.freeze.replay ? '原比赛未设置封榜，本包使用默认的赛后回放时长。' : '本包沿用原比赛的封榜时刻。',
                 '导出及滚榜均不会修改 OJ 的封榜、评测结果或 RP；滚完后由管理员按需解封比赛。',
-                '滚榜只包含正式参赛选手。金银铜牌按比赛配置分配给至少通过一题的正式选手。',
+                scope === 'all' ? '完整滚榜包按成绩统一排名，打星选手姓名或队名前标有 ⭐。' : '正式参赛滚榜包只包含正式选手。',
+                '金银铜牌按比赛配置分配给至少通过一题的正式选手。',
                 '每题最早通过的正式参赛者获得“最快解题奖”，按原提交时间确定；未通过的题目不产生该奖项。',
                 '获奖者名次确定后显示独立颁奖页，展示头像、班级-姓名和所获奖项；同一人的多个奖项合并展示。',
                 '头像已打包用于离线展示；获取失败的头像使用黄冈师范学院校徽。',

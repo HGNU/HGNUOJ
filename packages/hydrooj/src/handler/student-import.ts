@@ -191,6 +191,11 @@ export class SystemStudentImportHandler extends Handler {
                     } catch {
                         warnings.push('账号已创建，但头像设置失败，请在账号设置中重新设置');
                     }
+                    try {
+                        await this.ctx.parallel('student/imported', { _id: uid, mail: account.email });
+                    } catch {
+                        warnings.push('账号已创建，但 QQ 头像暂未加入下载队列');
+                    }
                 }
             }
             results.push({

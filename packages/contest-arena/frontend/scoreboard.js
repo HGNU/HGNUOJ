@@ -17,6 +17,23 @@
     const search = document.getElementById('team-filter');
     const affiliation = document.getElementById('affiliation-filter');
     const category = document.getElementById('category-filter');
+    const highlight = document.querySelector('[data-highlight-starred]');
+    if (highlight) {
+        const board = document.querySelector('[data-arena-live="scoreboard"]');
+        const exportLinks = document.querySelectorAll('.scoreboard-export-menu a');
+        const syncHighlight = () => {
+            board.classList.toggle('highlight-starred', highlight.checked);
+            for (const link of exportLinks) {
+                const url = new URL(link.href);
+                if (highlight.checked) url.searchParams.set('highlightStarred', '1');
+                else url.searchParams.delete('highlightStarred');
+                link.href = url.href;
+            }
+        };
+        highlight.addEventListener('change', syncHighlight);
+        window.addEventListener('pageshow', syncHighlight);
+        syncHighlight();
+    }
     const teamDialog = document.getElementById('team-dialog');
     const avatarPlaceholder = '/arena-assets/logo/hgnu-logo.png';
     function fallbackAvatar(image) {

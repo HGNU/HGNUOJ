@@ -122,6 +122,7 @@ class AccountAvatarHandler extends Handler {
 
 export function installQqAvatarCache(ctx: Context) {
     ctx.Route('account_qq_avatar', '/account-avatar/:uid/:image', AccountAvatarHandler);
+    ctx.on('student/imported', queueOwnAvatar);
     const queueSessionAvatar = async (handler: Handler) => {
         // Registration installs the new user in HydroContext after the handler has been initialized.
         const user = handler.context.HydroContext.user;

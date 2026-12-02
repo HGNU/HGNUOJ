@@ -139,6 +139,39 @@ test('the archive, both standings and medals use only registered official entran
     assert.deepEqual(data.manifest.frozen_standings.map((row) => row.team_id), ['team-1', 'team-3']);
 });
 
+test('full export ranks starred entrants by score with a name prefix and preserves official awards', () => {
+    const rows = [
+        { uid: 1, attend: 1, journal: [entry(130)] },
+        { uid: 2, attend: 1, unrank: true, journal: [entry(10), entry(7300, 1, 2)] },
+        { uid: 3, attend: 1, journal: [entry(210)] },
+        { uid: 4, attend: 1, registrationCancelled: true, journal: [entry(2)] },
+        { uid: 5, attend: 0, journal: [] },
+    ];
+    const official = build(rows);
+    const full = build(rows, {}, { scope: 'all' });
+    const starred = full.collections.teams.find((team) => team.id === 'team-2');
+    assert.deepEqual(full.collections.awards, official.collections.awards);
+    assert.deepEqual(full.collections.awards.map((a) => [a.id, a.team_ids]), [
+        ['gold-medal', ['team-1']], ['silver-medal', ['team-3']], ['bronze-medal', []], ['first-to-solve-1', ['team-1']],
+    ]);
+    assert.equal(starred.hidden, false);
+    assert(starred.group_ids.includes('hgnu-starred'));
+    assert(!starred.group_ids.includes('hgnu-unranked'));
+    assert.equal(starred.name, '软工2602-⭐乙');
+    assert.equal(starred.display_name, starred.name);
+    assert.deepEqual([full.manifest.participants, full.manifest.ranked_participants, full.manifest.official_participants], [3, 3, 2]);
+    for (const key of ['frozen_standings', 'final_standings'] as const) {
+        assert.deepEqual(full.manifest[key].map((row) => [row.team_id, row.rank]), [['team-2', 1], ['team-1', 2], ['team-3', 3]]);
+        assert.deepEqual(official.manifest[key].map((row) => [row.team_id, row.rank]), [['team-1', 1], ['team-3', 2]]);
+    }
+    assert.equal(full.manifest.final_standings[0].num_solved, 2);
+    assert.equal(full.manifest.frozen_standings[0].num_solved, 1);
+    assert.equal(full.events.filter((e) => e.type === 'submissions' && e.data.team_id === 'team-2').length, 2);
+    const pendingStar = [{ uid: 2, attend: 1, unrank: true, journal: [entry(10, 0)] }];
+    assert.doesNotThrow(() => build(pendingStar));
+    assert.throws(() => build(pendingStar, {}, { scope: 'all' }), /评测/);
+});
+
 test('fastest-solving awards use the first official accepted submission, including after the freeze', () => {
     const data = build([
         { uid: 1, attend: 1, journal: [entry(61), entry(8000, 1, 2)] },

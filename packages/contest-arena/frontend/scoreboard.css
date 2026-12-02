@@ -54,6 +54,8 @@
 .score-box.untried,.legend-cell.untried,.mobile-problem.untried{background:#fff}
 .scoreboard-table tr.own-team{background:#ffff99}.scoreboard-table tbody tr.own-team>td:not(.score-cell){background:#ffff99}
 .scoreboard-table tr.followed-team,.scoreboard-table tbody tr.followed-team>td:not(.score-cell){background:#ffffe0}
+/* Keep the full team cell highlighted even when printing a followed row. */
+.highlight-starred .scoreboard-table tbody tr[data-category="Unofficial"]>td:is(.affiliation-cell,.heart-cell,.teamname){background-color:#ffdc10!important}
 .scoreboard-table [data-scoreboard-favorites]:not(:empty){border-top:2px solid #000;border-bottom:4px solid #000}
 .scoreboard-table tfoot tr{border-top:2px solid #000}.scoreboard-table tfoot td{padding:5px 3px;vertical-align:top;border-right:0}
 .scoreboard-table .scoresummary{font-variant:small-caps;font-size:14px;text-align:center;padding-top:12px}

@@ -11,7 +11,7 @@ import {
     UserNotFoundError, ValidationError, VerifyPasswordError,
 } from '../error';
 import { TokenDoc, Udoc, User } from '../interface';
-import avatar from '../lib/avatar';
+import avatar, { qqFromValue } from '../lib/avatar';
 import { loadExternalOjProfile } from '../lib/externalOjProfile';
 import { sendMail } from '../lib/mail';
 import { verifyTFA } from '../lib/verifyTFA';
@@ -243,8 +243,9 @@ class UserLogoutHandler extends Handler {
 
 function normalizeRegistrationEmail(value?: string) {
     const mail = typeof value === 'string' ? value.trim() : '';
-    if (!/^[\w.+-]+@qq\.com$/i.test(mail)) throw new ValidationError('mail', null, '注册请使用 @qq.com 邮箱');
-    return `${mail.slice(0, mail.indexOf('@'))}@qq.com`;
+    const qq = /@qq\.com$/i.test(mail) && qqFromValue(mail);
+    if (!qq) throw new ValidationError('mail', null, '请使用数字 QQ 号注册，例如 123456789@qq.com，不支持邮箱别名');
+    return `${qq}@qq.com`;
 }
 
 export class UserRegisterHandler extends Handler {
