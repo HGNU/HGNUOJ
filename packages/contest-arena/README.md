@@ -287,8 +287,8 @@ the previous judgement before publishing the replacement. Pending submissions
 remain queued without an invented judge-start timestamp. Source code, test data,
 student numbers, email addresses and native login tokens are never exported.
 
-Scoreboard avatars initially show the local school logo; custom avatars replace
-it asynchronously when available, with bounded loading and shared per-page requests.
+The scoreboard renders each account’s avatar URL directly and uses the school logo if the image is unavailable.
+Successful registration queues the first QQ avatar download. Later visits by the account owner refresh the cached image when due.
 
 Event tokens resume immutable, Mongo-backed batches, including after an OJ
 restart. New connections receive the current public checkpoint; resuming an old
