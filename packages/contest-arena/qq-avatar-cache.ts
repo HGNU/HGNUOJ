@@ -133,11 +133,11 @@ export function installQqAvatarCache(ctx: Context) {
         }
     };
     ctx.on('handler/after/UserRegisterWithCode#post', queueSessionAvatar);
-    ctx.on('handler/after', (handler) => {
+    ctx.on('handler/after', async (handler) => {
         const { request } = handler;
         if (request.method.toLowerCase() !== 'get' || request.json || !handler.response.template
             || !String(request.headers.accept || '').includes('text/html')) return;
-        return queueSessionAvatar(handler);
+        await queueSessionAvatar(handler);
     });
     ctx.on('app/started', async () => {
         await db.ensureIndexes(entries, { name: 'avatar_due', key: { pending: 1, availableAt: 1, _id: 1 } });

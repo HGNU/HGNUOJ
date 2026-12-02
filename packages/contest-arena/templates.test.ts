@@ -34,7 +34,7 @@ test('desktop and mobile standings render the selected avatars before JavaScript
     const arena = { hasLogos: true, rows, problems: [], summary: [] };
     const sources = (printing: boolean) => {
         const html = env.render('arena/scoreboard.html', { arena: { ...arena, printing } });
-        return Array.from(html.matchAll(/<img\b[^>]*\bsrc="([^"]+)"/g), (match) => match[1]);
+        return Array.from(html.matchAll(/\ssrc="([^"]+)"/g), (match) => match[1]);
     };
     assert.deepEqual(sources(false), [...logos, ...logos]);
     const print = rows.map((row) => `/print-avatars/${row.uid}`);
