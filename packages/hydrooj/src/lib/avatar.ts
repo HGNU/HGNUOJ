@@ -26,6 +26,22 @@ function usesRegistrationAvatar(account: AvatarAccount) {
         && (!account.mail || account.avatar.slice(9).toLowerCase() === account.mail.toLowerCase());
 }
 
+export function qqFromValue(value: unknown): string {
+    if (typeof value !== 'string') return '';
+    const raw = value.trim();
+    const match = /^([1-9]\d{4,12})(?:@qq\.com)?$/i.exec(raw);
+    return match ? match[1] : '';
+}
+
+export function validate(input: string) {
+    if (!input) return true;
+    if (input.startsWith('url:')) return true;
+    if (input.startsWith('github:')) return /^[a-zA-Z0-9-]+$/.test(input.substring(7, input.length));
+    if (input.startsWith('qq:')) return /^[1-9]\d{4,}$/.test(input.substring(3));
+    if (input.startsWith('gravatar:')) return Types.Email[1](input.substring(9));
+    return false;
+}
+
 export function qqAvatarSource(account: AvatarAccount) {
     if (!Number.isSafeInteger(account._id) || account._id <= 0) return null;
     const setting = account.avatar || '';
@@ -43,7 +59,7 @@ function avatar(input: string | AvatarAccount, size = 64, fallback = ''): string
         if (usesRegistrationAvatar(input) || input.avatar.startsWith('qq:') || !validate(input.avatar)) return schoolAvatar;
         return avatar(input.avatar, size, fallback);
     }
-    let src = typeof input === 'string' && input || fallback;
+    let src = (typeof input === 'string' && input) || fallback;
     let index = src.indexOf(':');
     if (index === -1 && fallback) {
         src = fallback;
@@ -53,22 +69,6 @@ function avatar(input: string | AvatarAccount, size = 64, fallback = ''): string
     const [provider, str] = [src.substring(0, index), src.substring(index + 1, src.length)];
     if (!Object.hasOwn(providers, provider) || !str) return schoolAvatar;
     return providers[provider](str, size);
-}
-
-export function qqFromValue(value: unknown): string {
-    if (typeof value !== 'string') return '';
-    const raw = value.trim();
-    const match = /^([1-9]\d{4,12})(?:@qq\.com)?$/i.exec(raw);
-    return match ? match[1] : '';
-}
-
-export function validate(input: string) {
-    if (!input) return true;
-    if (input.startsWith('url:')) return true;
-    if (input.startsWith('github:')) return /^[a-zA-Z0-9-]+$/.test(input.substring(7, input.length));
-    if (input.startsWith('qq:')) return /^[1-9]\d{4,}$/.test(input.substring(3));
-    if (input.startsWith('gravatar:')) return Types.Email[1](input.substring(9));
-    return false;
 }
 
 export function isDefaultAvatar(value: unknown): boolean {

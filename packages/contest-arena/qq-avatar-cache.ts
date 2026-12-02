@@ -127,7 +127,11 @@ export function installQqAvatarCache(ctx: Context) {
         if (!user?._id || handler.session?.uid !== user._id || request.method.toLowerCase() !== 'get') return;
         // A page visit includes navigation restored from a saved session. Images, API calls and polling are read-only.
         if (request.json || !handler.response.template || !String(request.headers.accept || '').includes('text/html')) return;
-        try { await queueOwnAvatar(user); } catch { log.warn('头像刷新暂时无法排队'); }
+        try {
+            await queueOwnAvatar(user);
+        } catch {
+            log.warn('头像刷新暂时无法排队');
+        }
     });
     ctx.on('app/started', async () => {
         await db.ensureIndexes(entries, { name: 'avatar_due', key: { pending: 1, availableAt: 1, _id: 1 } });
@@ -135,8 +139,13 @@ export function installQqAvatarCache(ctx: Context) {
         ctx.interval(async () => {
             if (running) return;
             running = true;
-            try { await Promise.all([refreshOne(), refreshOne()]); } catch { log.warn('头像更新暂时无法处理'); }
-            finally { running = false; }
+            try {
+                await Promise.all([refreshOne(), refreshOne()]);
+            } catch {
+                log.warn('头像更新暂时无法处理');
+            } finally {
+                running = false;
+            }
         }, 10000);
     });
 }
