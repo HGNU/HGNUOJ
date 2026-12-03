@@ -28,9 +28,10 @@
             }) }}
           </div>
           <div style="display:none" class="row contest-rule-settings contest-rule--icpc_domjudge">
-            {{ form.form_text({columns:4, label:'金牌数量', type:'number', name:'gold', value:tdoc.medals.gold|default(0), disabled:true, row:false}) }}
-            {{ form.form_text({columns:4, label:'银牌数量', type:'number', name:'silver', value:tdoc.medals.silver|default(0), disabled:true, row:false}) }}
-            {{ form.form_text({columns:4, label:'铜牌数量', type:'number', name:'bronze', value:tdoc.medals.bronze|default(0), disabled:true, row:false}) }}
+            {{ form.form_text({columns:3, label:'金牌数量', type:'number', name:'gold', value:tdoc.medals.gold|default(0), disabled:true, row:false}) }}
+            {{ form.form_text({columns:3, label:'银牌数量', type:'number', name:'silver', value:tdoc.medals.silver|default(0), disabled:true, row:false}) }}
+            {{ form.form_text({columns:3, label:'铜牌数量', type:'number', name:'bronze', value:tdoc.medals.bronze|default(0), disabled:true, row:false}) }}
+            {{ form.form_text({columns:3, label:'最佳女生奖数量', type:'number', name:'bestFemaleCount', value:tdoc.bestFemaleCount|default(0), disabled:true, row:false}) }}
           </div>
           <div class="row">
             {{ form.form_text({

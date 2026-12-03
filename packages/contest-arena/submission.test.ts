@@ -48,6 +48,16 @@ test('authorized details retain testcase results, subtasks and binary memory uni
     assert.deepEqual(record, before);
 });
 
+test('participants after the contest can see the summary without per-case feedback', () => {
+    const output = submissionResult(record, true, true, false);
+    assert.ok('details' in output);
+    assert.equal(output.details.score, 50);
+    assert.deepEqual(output.details.cases, []);
+    assert.deepEqual(output.details.subtasks, []);
+    assert.equal(output.details.messages, '');
+    assert(!JSON.stringify(output).includes('private case'));
+});
+
 test('compilation labels distinguish waiting, running, CE, interpreted languages and unconfirmed outcomes', () => {
     const state = (status: number, compile?: boolean) => submissionResult({ status }, false, compile).compilation.text;
     assert.equal(state(0, true), 'not started');

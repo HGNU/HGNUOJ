@@ -47,14 +47,16 @@ test('scoreboard PDF links are visible only to the jury and preserve the selecte
     const arena = { view: 'scoreboard', links: { scoreboard: '/standings' }, problems: [], rows: [] };
     for (const role of [{ publicInterface: true }, { participant: true }]) {
         const html = env.render('arena_page.html', { arena: { ...arena, ...role } });
-        assert.match(html, /role="switch" data-highlight-starred> 高亮打星选手/);
-        assert.doesNotMatch(html, /class="highlight-starred"/);
+        assert.match(html, /data-highlight-starred checked>/);
+        assert.match(html, /data-arena-live="scoreboard" class="highlight-starred"/);
         assert.doesNotMatch(html, /class="scoreboard-export"|\?pdf=/);
     }
     for (const realtime of [false, true]) {
         const html = env.render('arena_page.html', { arena: { ...arena, jury: true, realtime } });
+        assert.match(html, /data-highlight-starred checked>/);
+        assert.match(html, /data-arena-live="scoreboard" class="highlight-starred"/);
         for (const scope of ['official', 'all']) {
-            assert(html.includes(`href="/standings?pdf=${scope}${realtime ? '&amp;realtime=1' : ''}"`));
+            assert(html.includes(`href="/standings?pdf=${scope}${realtime ? '&amp;realtime=1' : ''}&amp;highlightStarred=1"`));
         }
     }
     for (const highlightStarred of [false, true]) {
@@ -104,4 +106,23 @@ test('presentation management immediately shows connection details and all four 
     const disabled = env.renderString(source, { tdoc: { title: '现场赛' }, presentation: { ...presentation, enabled: false } });
     assert(disabled.includes('连接已停用'));
     assert(!disabled.includes('?download=1'));
+});
+
+test('source opens below compilation, and only the jury sees a collapsed testcase table', () => {
+    const env = new nunjucks.Environment(new nunjucks.FileSystemLoader(fileURLToPath(new URL('./templates/', import.meta.url))));
+    const submission = {
+        code: 'int main() {}', compilation: { style: 'success', text: 'successful' },
+        details: { subtasks: [], cases: [{ id: 1, message: 'checker feedback' }] },
+    };
+    for (const jury of [true, false]) {
+        const html = env.render('arena/submission-details.html', { arena: { jury, canRejudge: jury, submission } });
+        assert.match(html, /class="submission-source"[^>]* open>/);
+        assert(html.indexOf('Compilation') < html.indexOf('int main()'));
+        if (jury) {
+            assert(html.indexOf('Download source') < html.indexOf('Rejudge submission'));
+            assert(html.indexOf('Rejudge submission') < html.indexOf('int main()'));
+            assert.match(html, /<details class="judging-section" data-detail-key="test-cases">/);
+            assert(html.indexOf('int main()') < html.indexOf('testcase-table'));
+        } else assert.doesNotMatch(html, /testcase-table|checker feedback|Rejudge submission/);
+    }
 });

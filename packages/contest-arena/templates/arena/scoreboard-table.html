@@ -9,7 +9,7 @@
     referrerpolicy="no-referrer" alt="{{ row.name ~ ' avatar' if row.avatar else row.organization }}" width="{{ size }}" height="{{ size }}">{% endif %}</td>{% endif %}
 {% endmacro %}
 {% macro teamName(row) %}<button class="score-team-name" type="button" data-team-dialog title="{{ row.name }}"><span class="team-label">{{ row.name }}</span>{% if row.organization %}<span class="univ">{{ row.organization }}</span>{% endif %}</button>{% endmacro %}
-{% macro rowData(row) %}data-scoreboard-row data-team-id="{{ row.uid }}" data-team-name="{{ row.name|lower }}" data-team-label="{{ row.name }}" data-affiliation="{{ row.organization }}" data-category="{{ row.category }}" data-members="{{ row.members|join(' / ') }}" data-rank="{{ row.rank }}" data-solved="{{ row.solved }}" data-penalty="{{ row.penalty }}"{% endmacro %}
+{% macro rowData(row) %}data-scoreboard-row data-team-id="{{ row.uid }}" data-team-name="{{ row.name|lower }}" data-team-label="{{ row.name }}" data-affiliation="{{ row.organization }}" data-category="{{ row.category }}"{% if row.highlightFemale %} data-female="true"{% endif %} data-members="{{ row.members|join(' / ') }}" data-rank="{{ row.rank }}" data-solved="{{ row.solved }}" data-penalty="{{ row.penalty }}"{% endmacro %}
 {% macro cellContent(cell) %}
   {% if cell.submissions or cell.pending %}
   {% if cell.url and not arena.printing %}<a class="score-cell-link" href="{{ cell.url }}" data-arena-modal="submission">{% else %}<span class="score-cell-link">{% endif %}

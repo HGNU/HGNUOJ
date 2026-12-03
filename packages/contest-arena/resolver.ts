@@ -1,8 +1,9 @@
 import { readFileSync } from 'fs';
 import { join } from 'path';
 import { contestEntities, resolverTeamId } from './contest-data';
-import { medalCounts, medalFor } from './scoreboard';
+import { awardCount, medalCounts, medalFor } from './scoreboard';
 import { excludedStatuses, firstSolvedBy, pendingStatuses, ranked, score, submissionTime } from './scoring';
+import { isFemaleIndividual } from './seating';
 
 /** ICPC Contest API 2026-01 snapshot. Exporting never changes the contest. */
 export const resolverJudgements: Record<number, { id: string, name: string, penalty: boolean, solved: boolean }> = {
@@ -173,6 +174,17 @@ export function buildResolverData(
         team_ids: official.filter((row) => medalFor(row, medals) === kind).map((row) => resolverTeamId(row.uid)),
         display_mode: 'detail',
     }));
+    const bestFemaleCount = awardCount(tdoc.bestFemaleCount);
+    const eligible = bestFemaleCount ? official.filter((row) => row.accept > 0 && isFemaleIndividual(row)) : [];
+    const lastRecipient = eligible[Math.min(bestFemaleCount, eligible.length) - 1];
+    if (lastRecipient) {
+        awards.push({
+            id: 'best-female',
+            citation: '最佳女生奖',
+            team_ids: eligible.filter((row) => row.officialRank <= lastRecipient.officialRank).map((row) => resolverTeamId(row.uid)),
+            display_mode: 'detail',
+        });
+    }
     const fastest = firstSolvedBy(official);
     for (const problem of problems) {
         const winner = fastest.get(Number(problem.id));
@@ -247,6 +259,7 @@ export function buildResolverData(
             submissions: submissions.length,
             excluded_judgements: ignoredRuns,
             medals,
+            best_female_count: bestFemaleCount,
             final_standings: standings(rows),
             frozen_standings: standings(frozenRows),
         },

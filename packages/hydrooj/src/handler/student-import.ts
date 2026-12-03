@@ -8,6 +8,7 @@ import { ValidationError } from '../error';
 import avatar from '../lib/avatar';
 import {
     normalizeStudentRows,
+    studentAccountGender,
     studentColumnsFromHeaders,
     studentExportFields,
     studentExportHeaders,
@@ -85,7 +86,9 @@ export class SystemStudentImportHandler extends Handler {
             }
             throw new Error(`第 ${row} 行第 ${column} 列请填写文本，不支持公式`);
         };
-        const columns = studentColumnsFromHeaders(studentImportFields.map((_, i) => scalar(1, i + 1)));
+        const headers = studentImportFields.map((_, i) => scalar(1, i + 1));
+        if (!headers.at(-1)) headers.pop();
+        const columns = studentColumnsFromHeaders(headers);
         const rows = [];
         for (let n = 2; n <= sheet.rowCount; n++) { rows.push(Object.fromEntries(columns.map((field, i) => [field, scalar(n, i + 1, field)]))); }
         return rows;
@@ -149,6 +152,12 @@ export class SystemStudentImportHandler extends Handler {
             } catch (error) {
                 fail('qq', error.message);
             }
+            let gender: number | undefined;
+            try {
+                gender = studentAccountGender(row.gender);
+            } catch (error) {
+                fail('gender', error.message);
+            }
             if (!row.username || !Types.Username[1](row.username)) fail('username', '用户名应为 3 至 31 个字符，或两个汉字');
             if (!row.password || !Types.Password[1](row.password)) fail('password', '请填写 6 至 255 位密码，或开启随机密码');
             if (!/^[\u4E00-\u9FA5]{2,4}$/.test(row.realname)) fail('realname', '姓名应为 2 至 4 个汉字');
@@ -187,9 +196,9 @@ export class SystemStudentImportHandler extends Handler {
                 }
                 if (uid !== undefined) {
                     try {
-                        await user.setById(uid, { qq: account.qq, avatar: account.avatar });
+                        await user.setById(uid, { qq: account.qq, avatar: account.avatar, ...(gender !== undefined ? { gender } : {}) });
                     } catch {
-                        warnings.push('账号已创建，但头像设置失败，请在账号设置中重新设置');
+                        warnings.push('账号已创建，但头像和性别设置未保存，请在账号设置中重新设置');
                     }
                     try {
                         await this.ctx.parallel('student/imported', { _id: uid, mail: account.email });

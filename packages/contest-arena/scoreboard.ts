@@ -23,10 +23,12 @@ export function safeLogo(value: unknown) {
     }
 }
 
+export function awardCount(value: unknown) {
+    return typeof value === 'number' && Number.isSafeInteger(value) && value >= 0 && value <= 10000 ? value : 0;
+}
+
 export function medalCounts(value: any = {}) {
-    const count = (key: string) =>
-        Number.isSafeInteger(value?.[key]) && value[key] >= 0 && value[key] <= 10000 ? value[key] : 0;
-    return { gold: count('gold'), silver: count('silver'), bronze: count('bronze') };
+    return { gold: awardCount(value?.gold), silver: awardCount(value?.silver), bronze: awardCount(value?.bronze) };
 }
 
 export function avatarImage(value: string, gravatar = false) {

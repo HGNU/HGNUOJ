@@ -188,6 +188,44 @@ test('fastest-solving awards use the first official accepted submission, includi
     assert.equal(data.events.filter((item) => item.type === 'awards').length, 5);
 });
 
+test('best female award uses the top official individual rank with solved problems', () => {
+    const standings = [
+        { uid: 1, attend: 1, journal: [entry(250)] },
+        { uid: 2, attend: 1, unrank: true, journal: [entry(1), entry(2, 1, 2)] },
+        { uid: 3, attend: 1, journal: [entry(245)] },
+        { uid: 4, attend: 1, journal: [entry(480)] },
+        { uid: 5, attend: 1, journal: [entry(5)] },
+        { uid: 6, attend: 1, journal: [] },
+        { uid: 7, attend: 1, registrationCancelled: true, journal: [entry(3)] },
+        { uid: -1, attend: 1, members: [8, 9], journal: [entry(10), entry(20, 1, 2)] },
+        { uid: 10, attend: 1, journal: [entry(10), entry(20, 1, 2)] },
+    ];
+    const declaredFemale = new Set([1, 2, 3, 4, 6, 7, 8, 9, -1]);
+    const award = { id: 'best-female', citation: '最佳女生奖', team_ids: ['team-1', 'team-3'], display_mode: 'detail' };
+    for (const scope of ['all', 'official'] as const) {
+        const resolve = (rows: typeof standings, bestFemaleCount?: number) => buildResolverData({ ...tdoc, bestFemaleCount },
+            rows.map((row) => ({ ...row, participantGender: declaredFemale.has(row.uid) ? '女' : row.uid === 5 ? '男' : undefined })),
+            { ...users, 5: { gender: 1 }, 10: { gender: 1 } }, problems, {}, { now: new Date(+start + 14400000), scope });
+        const data = resolve(standings, 1);
+        assert.deepEqual(data.collections.awards.find((item) => item.id === award.id), award);
+        assert.deepEqual(data.events.find((item) => item.type === 'awards' && item.id === award.id)?.data, award);
+        assert.doesNotMatch(JSON.stringify(data.events), /"gender"|"participantGender"/);
+        assert(!resolve(standings.filter((row) => ![1, 3, 4].includes(row.uid)), 1)
+            .collections.awards.some((item) => item.id === award.id));
+        const recipients = (count?: number) =>
+            resolve(standings, count).collections.awards.find((item) => item.id === award.id)?.team_ids;
+        assert.equal(recipients(), undefined);
+        assert.equal(recipients(0), undefined);
+        assert.equal(recipients(-1), undefined);
+        assert.equal(recipients(1.5), undefined);
+        assert.equal(recipients(10001), undefined);
+        assert.deepEqual(recipients(2), award.team_ids);
+        assert.deepEqual(recipients(3), [...award.team_ids, 'team-4']);
+        assert.deepEqual(recipients(10), [...award.team_ids, 'team-4']);
+        assert.equal(resolve(standings, 3).manifest.best_female_count, 3);
+    }
+});
+
 test('Resolver awards and exported times use the original submission milliseconds', () => {
     const a = { ...entry(60), submittedAt: new Date(+start + 60850) };
     const b = { ...entry(60), submittedAt: new Date(+start + 60120) };

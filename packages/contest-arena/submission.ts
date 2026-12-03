@@ -68,14 +68,16 @@ function result(status: number) {
 
 // The caller must verify record ownership/contest access before granting detailed results.
 // Do not include private diagnostics at all in a live participant's response.
-export function submissionResult(rdoc: SubmissionResult, canViewDetails: boolean, requiresCompile?: boolean) {
+export function submissionResult(
+    rdoc: SubmissionResult, canViewDetails: boolean, requiresCompile?: boolean, canViewCases = canViewDetails,
+) {
     const basic = {
         ...result(rdoc.status),
         compiler: (rdoc.compilerTexts || []).map(judgeMessage).join('\n'),
         compilation: compilation(rdoc.status, requiresCompile),
     };
     if (!canViewDetails) return basic;
-    const cases = (rdoc.testCases || []).map((item, index) => ({
+    const cases = (canViewCases ? rdoc.testCases || [] : []).map((item, index) => ({
         ...result(item.status),
         id: numeric(item.id) ?? index + 1,
         subtask: numeric(item.subtaskId),
@@ -97,13 +99,13 @@ export function submissionResult(rdoc: SubmissionResult, canViewDetails: boolean
             judgedAt: rdoc.judgeAt instanceof Date && Number.isFinite(+rdoc.judgeAt) ? rdoc.judgeAt.toISOString() : '',
             cases,
             hasSubtasks: cases.some((item) => item.subtask !== null),
-            subtasks: Object.entries(rdoc.subtasks || {}).map(([id, item]) => ({
+            subtasks: Object.entries(canViewCases ? rdoc.subtasks || {} : {}).map(([id, item]) => ({
                 id,
                 ...result(item.status),
                 score: numeric(item.score),
                 type: item.type || '',
             })).sort((a, b) => a.id.localeCompare(b.id, 'en', { numeric: true })),
-            messages: (rdoc.judgeTexts || []).map(judgeMessage).filter(Boolean).join('\n'),
+            messages: (canViewCases ? rdoc.judgeTexts || [] : []).map(judgeMessage).filter(Boolean).join('\n'),
         },
     };
 }

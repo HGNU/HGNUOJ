@@ -37,11 +37,12 @@ import { allowedLanguageIds, problemLimits, statementPdf } from './problem';
 import { installQqAvatarCache } from './qq-avatar-cache';
 import { resolverFreeze } from './resolver';
 import { accountImages, createResolverPackage } from './resolver-package';
-import { avatarImage, badgeTextColor, medalCounts, medalFor, summarize } from './scoreboard';
+import { avatarImage, awardCount, badgeTextColor, medalCounts, medalFor, summarize } from './scoreboard';
 import { scoreboardPdf } from './scoreboard-pdf';
 import {
     buildRows, excludedStatuses, finalizedSnapshot, firstSolvedBy, markedName, pendingStatuses, ratingReady, stats, submissionTime, verdicts,
 } from './scoring';
+import { isFemaleIndividual } from './seating';
 import { submissionResult } from './submission';
 
 export const name = 'contest-arena';
@@ -156,10 +157,12 @@ function installRule(ctx: Context) {
                 }
                 return [[header, ...body], udict];
             },
-            applyProjection(tdoc, rdoc) {
-                if (contest.isDone(tdoc)) return rdoc;
+            applyProjection(tdoc, rdoc, udoc) {
+                if (administrator(udoc, tdoc)) return rdoc;
                 const safe = { ...rdoc, testCases: [], judgeTexts: [], subtasks: {} };
-                for (const field of ['time', 'memory', 'progress', 'score']) delete safe[field];
+                if (!contest.isDone(tdoc)) {
+                    for (const field of ['time', 'memory', 'progress', 'score']) delete safe[field];
+                }
                 return safe;
             },
         } as any,
@@ -466,6 +469,7 @@ export class ArenaBaseHandler extends ContestDetailBaseHandler {
             logo: avatarImage(udict[row.uid] ? avatar(udict[row.uid], 64) : '', udict[row.uid]?.avatar?.startsWith('gravatar:')),
             avatar: true,
             category: row.unrank ? 'Unofficial' : 'Participants',
+            highlightFemale: isFemaleIndividual(row),
             medal: own && frozen && !realtime ? '' : medalFor(row, medals),
             members: (row.members || []).map((uid) => udict[uid]?.uname || String(uid)),
             solved: row.accept || 0,
@@ -692,7 +696,7 @@ export class ArenaBaseHandler extends ContestDetailBaseHandler {
             const canView = owner === this.mine && (rdoc.uid === this.user._id || this.tsdoc?.members?.includes(rdoc.uid));
             if (!canView && !this.jury) throw new PermissionError(PERM.PERM_READ_RECORD_CODE);
             const language = SettingModel.langs[rdoc.lang];
-            const result = submissionResult(rdoc, this.jury || ended, language ? !!language.compile : undefined);
+            const result = submissionResult(rdoc, this.jury || ended, language ? !!language.compile : undefined, this.jury);
             const submitter = udict[rdoc.uid] || await user.getById(this.domainId, rdoc.uid);
             const judger = this.jury && rdoc.judger > 0 ? await user.getById(this.domainId, rdoc.judger) : null;
             const position = this.tdoc.pids.indexOf(rdoc.pid);
@@ -1028,6 +1032,7 @@ class ArenaResolverExportHandler extends ArenaBaseHandler {
                         maximum: (+this.tdoc.endAt - +this.tdoc.beginAt) / 60000,
                         freezeText: freeze.freezeAt.toLocaleString('zh-CN', { timeZone: 'Asia/Shanghai', hour12: false }),
                         medals: medalCounts(this.tdoc.medals),
+                        bestFemaleCount: awardCount(this.tdoc.bestFemaleCount),
                     },
                 };
             }
@@ -1057,7 +1062,7 @@ class ArenaStateHandler extends ArenaBaseHandler {
                     : view === 'submissions'
                         ? ['submissions-results']
                         : view === 'submission'
-                            ? ['submission-status']
+                            ? ['submission-status', 'submission-judging']
                             : view === 'clarifications'
                                 ? ['clarifications']
                                 : view === 'clarification'

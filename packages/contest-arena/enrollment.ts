@@ -1,6 +1,7 @@
 /* eslint-disable no-await-in-loop -- Registration, duplicate checks and bindings must be updated in order. */
 import { ContestModel as contest, db, NotFoundError, PERM, PRIV, UserModel as user, ValidationError } from 'hydrooj';
 import { canReuseTeamRoster, modeWindow, modeWindowsOverlap, ONSITE_RULE, selectActiveMode } from './mode-policy';
+import { RosterRegistration } from './seating';
 
 export const modes = db.collection<any>('contest.arena.mode');
 export const imports = db.collection<any>('contest.arena.import');
@@ -294,21 +295,23 @@ export function ids(value: unknown) {
     return result;
 }
 
-export async function enroll(tdoc: any, uids: number[], actor: number, ranking: boolean | ReadonlyMap<number, boolean> = false) {
+export async function enroll(tdoc: any, uids: number[], actor: number, ranking: boolean | ReadonlyMap<number, RosterRegistration> = false) {
     const result = { added: [] as number[], existing: [] as number[], failed: [] as { uid: number, reason: string }[] };
     for (const uid of uids) {
         let created: string[] = [];
         try {
-            const unrank = typeof ranking === 'boolean' ? ranking : ranking.get(uid);
-            const applyImportedRank = async () => {
-                if (typeof ranking === 'boolean' || unrank === undefined) return;
+            const { unrank, participantGender } = typeof ranking === 'boolean' ? { unrank: ranking } : ranking.get(uid) || {};
+            const gender = participantGender ? { participantGender } : {};
+            const applyImportedRegistration = async () => {
+                if (typeof ranking === 'boolean' || (unrank === undefined && !participantGender)) return;
                 const updated = await statuses.updateOne({ ...statusQuery(tdoc, uid), attend: 1,
-                    registrationCancelled: { $ne: true } }, { $set: { unrank } });
+                    registrationCancelled: { $ne: true } },
+                { $set: { ...gender, ...(unrank !== undefined ? { unrank } : {}) } });
                 if (!updated.matchedCount) throw new ValidationError('报名状态已改变，请重新导入');
             };
             const old = await contest.getStatus(tdoc.domainId, tdoc.docId, uid);
             if (old?.attend && !old.registrationCancelled) {
-                await applyImportedRank();
+                await applyImportedRegistration();
                 result.existing.push(uid);
                 continue;
             }
@@ -327,20 +330,23 @@ export async function enroll(tdoc: any, uids: number[], actor: number, ranking: 
             if (uid < 0 && tdoc.rule === ONSITE_RULE && !canReuseTeamRoster(previousRoster, members)) {
                 throw new ValidationError('该队伍已有提交或答疑，不能更换成员后沿用原报名；请新建队伍参赛，原数据会保留');
             }
+            const initialGender = participantGender ?? old?.participantGender;
             for (const member of members) {
-                if (!(await user.getById(tdoc.domainId, member))?.hasPriv(PRIV.PRIV_USER_PROFILE)) { throw new ValidationError('用户不存在或不可参赛'); }
+                const account = await user.getById(tdoc.domainId, member);
+                if (!account?.hasPriv(PRIV.PRIV_USER_PROFILE)) throw new ValidationError('用户不存在或不可参赛');
             }
             if (tdoc.rule === ONSITE_RULE) created = await bind(tdoc, uid, members, actor);
             try {
                 await contest.attend(tdoc.domainId, tdoc.docId, uid, {
-                    unrank: unrank ?? false,
+                    unrank: unrank ?? old?.unrank ?? false,
+                    ...(initialGender !== undefined ? { participantGender: initialGender } : {}),
                     registrationCancelled: false,
                     arenaMode: 'active',
                     ...(virtual ? { members, displayName: virtual.displayName || virtual.uname } : {}),
                 });
             } catch (error) {
                 if (!(await contest.getStatus(tdoc.domainId, tdoc.docId, uid))?.attend) throw error;
-                await applyImportedRank();
+                await applyImportedRegistration();
             }
             await modes.updateMany(
                 { domainId: tdoc.domainId, contest: tdoc.docId, participantUid: uid },
