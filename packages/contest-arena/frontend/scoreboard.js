@@ -17,7 +17,29 @@
     const search = document.getElementById('team-filter');
     const affiliation = document.getElementById('affiliation-filter');
     const category = document.getElementById('category-filter');
+    const scope = document.querySelector('[data-scoreboard-preferences]')?.dataset.scoreboardPreferences;
+    const autoRefresh = document.querySelector('[data-auto-refresh]');
     const highlight = document.querySelector('[data-highlight-starred]');
+    function rememberCheckbox(input, name, apply) {
+        if (!input || !scope) return;
+        const storageKey = `hgnu-arena-scoreboard:${scope}:${name}`;
+        const restore = () => {
+            try {
+                const value = localStorage.getItem(storageKey);
+                if (value === 'true' || value === 'false') input.checked = value === 'true';
+            } catch { /* Storage may be unavailable. */ }
+            apply?.();
+        };
+        input.addEventListener('change', () => {
+            try {
+                localStorage.setItem(storageKey, String(input.checked));
+            } catch { /* The selection still applies to this page. */ }
+            apply?.();
+        });
+        window.addEventListener('pageshow', restore, true);
+        restore();
+    }
+    rememberCheckbox(autoRefresh, 'auto-refresh');
     if (highlight) {
         const board = document.querySelector('[data-arena-live="scoreboard"]');
         const exportLinks = document.querySelectorAll('.scoreboard-export-menu a');
@@ -30,9 +52,7 @@
                 link.href = url.href;
             }
         };
-        highlight.addEventListener('change', syncHighlight);
-        window.addEventListener('pageshow', syncHighlight);
-        syncHighlight();
+        rememberCheckbox(highlight, 'highlight-starred', syncHighlight);
     }
     const teamDialog = document.getElementById('team-dialog');
     const avatarPlaceholder = '/arena-assets/logo/hgnu-logo.png';
@@ -214,7 +234,7 @@
     window.addEventListener('resize', rebuildPin);
     window.arenaScoreboard = {
         refresh: refreshBoard,
-        autoRefreshEnabled: () => document.querySelector('[data-auto-refresh]')?.checked !== false,
+        autoRefreshEnabled: () => autoRefresh?.checked !== false,
     };
     refreshBoard();
 })();
