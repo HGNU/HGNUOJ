@@ -104,7 +104,7 @@
           <button type="button" class="btn btn-outline-secondary btn-sm" data-clear-filters>Clear</button>
         </div>
       </details>
-      <div class="scoreboard-tools">
+      <div class="scoreboard-tools" data-scoreboard-preferences="{{ handler.user._id or 0 }}:{{ arena.tid }}">
         <label class="auto-refresh"><input type="checkbox" role="switch" data-highlight-starred> 高亮打星选手</label>
         {% if arena.jury %}
         <details class="scoreboard-export"><summary class="btn btn-outline-secondary btn-sm"><svg><use href="#i-pdf"/></svg> 导出 PDF<span class="caret"></span></summary>
