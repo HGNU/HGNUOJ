@@ -23,6 +23,7 @@ import {
     ProblemDoc, ProblemSearchOptions, ProblemStatusDoc, RecordDoc, User,
 } from '../interface';
 import { normalizeStatements, parseSubmittedStatements } from '../lib/content';
+import { buildProblemTemplateZip } from '../lib/problem-zip';
 import { PERM, PRIV, STATUS } from '../model/builtin';
 import * as contest from '../model/contest';
 import * as discussion from '../model/discussion';
@@ -683,6 +684,32 @@ export class ProblemEditHandler extends ProblemManageHandler {
     }
 }
 
+export class ProblemEditImportZipHandler extends ProblemManageHandler {
+    async post() {
+        const domainId = this.args.domainId;
+        if (this.pdoc.reference) throw new ProblemIsReferencedError('edit problem');
+        const file = this.request.files?.file;
+        if (!file || !file.size) throw new ValidationError('zip', null, '请选择要上传的题目压缩包（.zip）');
+        const result = await problem.importSingleZip(domainId, file.filepath, {
+            mode: 'overwrite',
+            targetDocId: this.pdoc.docId,
+            operator: this.user._id,
+        });
+        const url = this.url('problem_edit', { pid: result.pid });
+        this.response.body = { ...result, url };
+        this.response.redirect = url;
+    }
+}
+
+export class ProblemImportTemplateHandler extends Handler {
+    async get() {
+        this.checkPriv(PRIV.PRIV_USER_PROFILE);
+        const buf = buildProblemTemplateZip();
+        this.binary(buf, 'HGNUOJ-题目导入模板.zip');
+        this.response.type = 'application/zip';
+    }
+}
+
 export class ProblemConfigHandler extends ProblemManageHandler {
     async get() {
         if (this.pdoc.reference) throw new ProblemIsReferencedError('edit config');
@@ -1091,6 +1118,27 @@ export class ProblemCreateHandler extends Handler {
     }
 }
 
+export class ProblemCreateImportZipHandler extends Handler {
+    async post() {
+        const domainId = this.args.domainId;
+        await this.limitRate('problem_create', 5, 2, this.user._id.toString());
+        const file = this.request.files?.file;
+        if (!file || !file.size) throw new ValidationError('zip', null, '请选择要上传的题目压缩包（.zip）');
+        const pid = String(this.request.body?.pid || '').trim();
+        const rawHidden = this.request.body?.hidden;
+        const hidden = rawHidden === 'on' || rawHidden === true || rawHidden === 'true';
+        const result = await problem.importSingleZip(domainId, file.filepath, {
+            mode: 'create',
+            operator: this.user._id,
+            pidOverride: pid || undefined,
+            hiddenOverride: hidden ? true : undefined,
+        });
+        const url = this.url('problem_detail', { pid: result.pid });
+        this.response.body = { ...result, url };
+        this.response.redirect = url;
+    }
+}
+
 export const ProblemApi = {
     problem: Query(
         Schema.object({
@@ -1136,6 +1184,7 @@ export async function apply(ctx: Context) {
     ctx.Route('problem_submit', '/p/:pid/submit', ProblemSubmitHandler, PERM.PERM_SUBMIT_PROBLEM);
     ctx.Route('problem_hack', '/p/:pid/hack/:rid', ProblemHackHandler, PERM.PERM_SUBMIT_PROBLEM);
     ctx.Route('problem_edit', '/p/:pid/edit', ProblemEditHandler);
+    ctx.Route('problem_edit_import_zip', '/p/:pid/import-zip', ProblemEditImportZipHandler);
     ctx.Route('problem_config', '/p/:pid/config', ProblemConfigHandler);
     ctx.Route('problem_files', '/p/:pid/files', ProblemFilesHandler, PERM.PERM_VIEW_PROBLEM);
     ctx.Route('problem_file_download', '/p/:pid/file/:filename', ProblemFileDownloadHandler);
@@ -1144,7 +1193,9 @@ export async function apply(ctx: Context) {
     ctx.Route('problem_solution_raw', '/p/:pid/solution/:psid/raw', ProblemSolutionRawHandler, PERM.PERM_VIEW_PROBLEM);
     ctx.Route('problem_solution_reply_raw', '/p/:pid/solution/:psid/:psrid/raw', ProblemSolutionRawHandler, PERM.PERM_VIEW_PROBLEM);
     ctx.Route('problem_statistics', '/p/:pid/stat', ProblemStatisticsHandler, PERM.PERM_VIEW_PROBLEM);
+    ctx.Route('problem_import_template', '/problem/import/template', ProblemImportTemplateHandler, PERM.PERM_VIEW_PROBLEM);
     ctx.Route('problem_create', '/problem/create', ProblemCreateHandler, PERM.PERM_CREATE_PROBLEM);
+    ctx.Route('problem_create_import_zip', '/problem/create/import-zip', ProblemCreateImportZipHandler, PERM.PERM_CREATE_PROBLEM);
     await ctx.inject(['api'], ({ api }) => {
         api.provide(ProblemApi);
     });

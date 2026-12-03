@@ -9,16 +9,21 @@ import * as yaml from 'js-yaml';
 import { keyBy, pick } from 'lodash';
 import { Filter, ObjectId } from 'mongodb';
 import { ProblemConfigFile, ProblemType } from '@hydrooj/common';
+import { UserFacingError } from '@hydrooj/framework';
 import {
     extractZip, Logger, size, streamToBuffer,
 } from '@hydrooj/utils/lib/utils';
 import { Context } from '../context';
-import { FileUploadError, NotFoundError, ProblemNotFoundError, ValidationError } from '../error';
+import {
+    FileUploadError, NotFoundError, ProblemAlreadyExistError, ProblemIsReferencedError,
+    ProblemNotFoundError, ValidationError,
+} from '../error';
 import type {
     Document, ProblemDict, ProblemStatusDoc, User,
 } from '../interface';
 import type { StatementEntry } from '../lib/content';
 import { normalizeStatements } from '../lib/content';
+import { parseSingleProblemPackage, resolveSingleProblemDir } from '../lib/problem-zip';
 import { parseConfig } from '../lib/testdataConfig';
 import bus from '../service/bus';
 import db from '../service/db';
@@ -78,6 +83,15 @@ interface ProblemImportOptions {
     operator?: number;
     delSource?: boolean;
     hidden?: boolean;
+}
+
+export interface SingleZipImportOptions {
+    mode: 'create' | 'overwrite';
+    targetDocId?: number;
+    operator: number;
+    pidOverride?: string;
+    hiddenOverride?: boolean;
+    delSource?: boolean;
 }
 
 interface ProblemCreateOptions {
@@ -843,6 +857,134 @@ export class ProblemModel {
             }
         }
         if (delSource) await fs.remove(tmpdir);
+    }
+
+    static async importSingleZip(domainId: string, zipPath: string, options: SingleZipImportOptions) {
+        const ddoc = await DomainModel.get(domainId);
+        if (!ddoc) throw new NotFoundError(domainId);
+        const tmpdir = path.join(os.tmpdir(), 'hydro', `${Math.random()}.single-import`);
+        try {
+            const zip = new ZipReader(Readable.toWeb(fs.createReadStream(zipPath)));
+            let entries: Entry[];
+            try {
+                entries = await zip.getEntries();
+            } catch (e: any) {
+                throw new ValidationError('zip', null, e?.message || '请上传有效的 .zip 题目压缩包');
+            }
+            try {
+                await extractZip(entries, tmpdir);
+            } catch (e: any) {
+                throw new ValidationError('zip', null, e?.message || '压缩包解压失败');
+            }
+
+            let pkg;
+            try {
+                const problemDir = await resolveSingleProblemDir(tmpdir);
+                pkg = await parseSingleProblemPackage(problemDir, {
+                    defaultLang: SystemModel.get('server.language') || 'zh',
+                    maxFiles: SystemModel.get('limit.problem_files'),
+                    maxTotalSize: SystemModel.get('limit.problem_files_size'),
+                });
+            } catch (e: any) {
+                if (e instanceof UserFacingError) throw e;
+                throw new ValidationError('zip', null, e?.message || String(e));
+            }
+
+            if (options.mode === 'overwrite') {
+                const existing = await ProblemModel.get(domainId, options.targetDocId);
+                if (!existing) throw new ProblemNotFoundError(domainId, options.targetDocId);
+                if (existing.reference) throw new ProblemIsReferencedError('edit problem');
+
+                if (pkg.hasTestdata) {
+                    if (existing.data?.length) {
+                        await ProblemModel.delTestdata(domainId, existing.docId, existing.data.map((f) => f.name), options.operator);
+                    }
+                    for (const file of pkg.testdataFiles) {
+                        await ProblemModel.addTestdata(domainId, existing.docId, file.name, file.buffer ?? file.filepath, options.operator);
+                    }
+                }
+
+                let restoredOnsiteStatement = '';
+                if (pkg.hasAdditionalFiles) {
+                    const prevOnsiteStatement = existing.onsiteStatement || '';
+                    if (existing.additional_file?.length) {
+                        await ProblemModel.delAdditionalFile(
+                            domainId, existing.docId, existing.additional_file.map((f) => f.name), options.operator,
+                        );
+                    }
+                    for (const file of pkg.additionalFiles) {
+                        await ProblemModel.addAdditionalFile(domainId, existing.docId, file.name, file.buffer ?? file.filepath, options.operator);
+                    }
+                    if (prevOnsiteStatement && pkg.additionalFiles.some((f) => f.name === prevOnsiteStatement)) {
+                        restoredOnsiteStatement = prevOnsiteStatement;
+                    }
+                }
+
+                await ProblemModel.setStatements(domainId, existing.docId, pkg.statements, true);
+
+                const $update: Partial<ProblemDoc> = { title: pkg.title };
+                if (pkg.hasTag) $update.tag = pkg.tag;
+                if (pkg.hasDifficulty && pkg.difficulty !== undefined) $update.difficulty = pkg.difficulty;
+                if (pkg.hasHidden && pkg.hidden !== undefined) $update.hidden = pkg.hidden;
+                if (restoredOnsiteStatement) $update.onsiteStatement = restoredOnsiteStatement;
+                await ProblemModel.edit(domainId, existing.docId, $update);
+
+                return {
+                    docId: existing.docId,
+                    pid: existing.pid || existing.docId,
+                    title: pkg.title,
+                    testdataCount: pkg.testdataFiles.length,
+                    additionalFileCount: pkg.additionalFiles.length,
+                };
+            }
+
+            const validPidPattern = /^(?:[a-z0-9]{1,10}-)?[a-z][0-9a-z]*$/i;
+            const isPidSyntaxValid = (id: string) => {
+                if (!validPidPattern.test(id)) return false;
+                if (id.includes('-')) {
+                    const [prefix] = id.split('-');
+                    if (!ddoc.namespaces?.[prefix]) return false;
+                }
+                return true;
+            };
+
+            let pid = '';
+            if (options.pidOverride) {
+                if (!isPidSyntaxValid(options.pidOverride)) {
+                    throw new ValidationError('pid', null, '题目 ID 格式无效');
+                }
+                if (await ProblemModel.get(domainId, options.pidOverride)) {
+                    throw new ProblemAlreadyExistError(options.pidOverride);
+                }
+                pid = options.pidOverride;
+            } else if (pkg.pid && isPidSyntaxValid(pkg.pid) && !(await ProblemModel.get(domainId, pkg.pid))) {
+                pid = pkg.pid;
+            }
+
+            const hidden = options.hiddenOverride ?? pkg.hidden ?? false;
+            const docId = await ProblemModel.add(
+                domainId, pid, pkg.title, '', options.operator,
+                pkg.tag ?? [], { hidden, difficulty: pkg.difficulty },
+            );
+            for (const file of pkg.testdataFiles) {
+                await ProblemModel.addTestdata(domainId, docId, file.name, file.buffer ?? file.filepath, options.operator);
+            }
+            for (const file of pkg.additionalFiles) {
+                await ProblemModel.addAdditionalFile(domainId, docId, file.name, file.buffer ?? file.filepath, options.operator);
+            }
+            await ProblemModel.setStatements(domainId, docId, pkg.statements, true);
+
+            return {
+                docId,
+                pid: pid || docId,
+                title: pkg.title,
+                testdataCount: pkg.testdataFiles.length,
+                additionalFileCount: pkg.additionalFiles.length,
+            };
+        } finally {
+            await fs.remove(tmpdir).catch(() => null);
+            if (options.delSource && zipPath) await fs.remove(zipPath).catch(() => null);
+        }
     }
 
     static async export(domainId: string, pidFilter = '') {
