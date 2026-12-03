@@ -1,6 +1,7 @@
+import { constants as fsConstants, promises as fsPromises } from 'fs';
 import path from 'path';
 import AdmZip from 'adm-zip';
-import fs from 'fs-extra';
+import type fs from 'fs-extra';
 import * as yaml from 'js-yaml';
 import { ProblemConfigFile, ProblemType } from '@hydrooj/common';
 import { normalizeStatements, StatementEntry } from './content';
@@ -47,23 +48,94 @@ function validateSafeFilename(name: string, label: string): void {
     }
 }
 
-function findOverrideContent(dir: string, base: string): { content: string, html?: boolean } | null {
-    if (!fs.existsSync(dir)) return null;
-    const files = fs.readdirSync(dir);
-    if (files.includes(`${base}.md`)) return { content: fs.readFileSync(path.join(dir, `${base}.md`), 'utf8') };
-    if (files.includes(`${base}.pdf`)) return { content: `@[PDF](file://${base}.pdf)` };
+function isMissingPathError(err: unknown): boolean {
+    const code = (err as NodeJS.ErrnoException)?.code;
+    return code === 'ENOENT' || code === 'ENOTDIR';
+}
+
+async function readDirIfExists(dir: string): Promise<[fs.Dirent, string][] | null> {
+    let entries: fs.Dirent[];
+    try {
+        entries = await fsPromises.readdir(dir, { withFileTypes: true });
+    } catch (e) {
+        if (isMissingPathError(e)) return null;
+        throw e;
+    }
+    return entries
+        .filter((entry) => !isIgnoredName(entry.name))
+        .map((entry) => [entry, path.join(dir, entry.name)]);
+}
+
+async function listDirEntries(dir: string): Promise<[fs.Dirent, string][]> {
+    return (await readDirIfExists(dir)) ?? [];
+}
+
+async function readFileUtf8NoFollow(filepath: string): Promise<{ content: string, size: number } | null> {
+    const flags = fsConstants.O_RDONLY | (fsConstants.O_NOFOLLOW || 0);
+    let fh: fsPromises.FileHandle;
+    try {
+        fh = await fsPromises.open(filepath, flags);
+    } catch (e: any) {
+        if (isMissingPathError(e) || e?.code === 'ELOOP') return null;
+        throw e;
+    }
+    try {
+        const stat = await fh.stat();
+        if (!stat.isFile()) return null;
+        const content = await fh.readFile({ encoding: 'utf8' });
+        return { content, size: stat.size };
+    } finally {
+        await fh.close().catch(() => null);
+    }
+}
+
+async function statRegularFileNoFollow(filepath: string): Promise<number | null> {
+    const flags = fsConstants.O_RDONLY | (fsConstants.O_NOFOLLOW || 0);
+    let fh: fsPromises.FileHandle;
+    try {
+        fh = await fsPromises.open(filepath, flags);
+    } catch (e: any) {
+        if (isMissingPathError(e) || e?.code === 'ELOOP') return null;
+        throw e;
+    }
+    try {
+        const stat = await fh.stat();
+        return stat.isFile() ? stat.size : null;
+    } finally {
+        await fh.close().catch(() => null);
+    }
+}
+
+async function findOverrideContent(dir: string, base: string): Promise<{ content: string, html?: boolean } | null> {
+    const entries = await readDirIfExists(dir);
+    if (!entries) return null;
+    const fileNames = new Set(entries.filter(([e]) => e.isFile()).map(([e]) => e.name));
+    if (fileNames.has(`${base}.md`)) {
+        const res = await readFileUtf8NoFollow(path.join(dir, `${base}.md`));
+        if (res) return { content: res.content };
+    }
+    if (fileNames.has(`${base}.pdf`)) return { content: `@[PDF](file://${base}.pdf)` };
     const languages: Record<string, string> = {};
-    const matched = files.filter((i) => new RegExp(`^${base}(?:_|\\.)([a-zA-Z_-]+)\\.(md|pdf)$`).test(i));
+    const pattern = new RegExp(`^${base}(?:_|\\.)([a-zA-Z_-]+)\\.(md|pdf)$`);
+    const matched = Array.from(fileNames).filter((name) => pattern.test(name));
     if (!matched.length) return null;
     for (const file of matched) {
-        const match = file.match(new RegExp(`^${base}(?:_|\\.)([a-zA-Z_-]+)\\.(md|pdf)$`));
+        const match = file.match(pattern);
         if (!match) continue;
         const [, lang, ext] = match;
-        languages[lang] = ext === 'pdf'
-            ? `@[PDF](file://${file})`
-            : fs.readFileSync(path.join(dir, file), 'utf8');
+        if (ext === 'pdf') {
+            languages[lang] = `@[PDF](file://${file})`;
+        } else {
+            // eslint-disable-next-line no-await-in-loop
+            const res = await readFileUtf8NoFollow(path.join(dir, file));
+            if (res) languages[lang] = res.content;
+        }
     }
-    return { content: JSON.stringify(languages) };
+    return Object.keys(languages).length ? { content: JSON.stringify(languages) } : null;
+}
+
+function hasProblemYamlEntry(entries: [fs.Dirent, string][] | null): boolean {
+    return Boolean(entries?.some(([entry]) => entry.isFile() && entry.name === 'problem.yaml'));
 }
 
 /**
@@ -72,16 +144,15 @@ function findOverrideContent(dir: string, base: string): { content: string, html
  * and one extra wrapper folder level. Rejects empty or multi-problem archives.
  */
 export async function resolveSingleProblemDir(extractDir: string): Promise<string> {
-    if (await fs.pathExists(path.join(extractDir, 'problem.yaml'))) {
+    const rootEntries = await listDirEntries(extractDir);
+    if (hasProblemYamlEntry(rootEntries)) {
         return extractDir;
     }
-    const entries = await fs.readdir(extractDir, { withFileTypes: true });
-    const topDirs = entries.filter((entry) => entry.isDirectory() && !isIgnoredName(entry.name));
+    const topDirs = rootEntries.filter(([entry]) => entry.isDirectory());
     const directMatches: string[] = [];
-    for (const dir of topDirs) {
-        const candidate = path.join(extractDir, dir.name);
+    for (const [, candidate] of topDirs) {
         // eslint-disable-next-line no-await-in-loop
-        if (await fs.pathExists(path.join(candidate, 'problem.yaml'))) {
+        if (hasProblemYamlEntry(await readDirIfExists(candidate))) {
             directMatches.push(candidate);
         }
     }
@@ -90,14 +161,13 @@ export async function resolveSingleProblemDir(extractDir: string): Promise<strin
         throw new Error(`压缩包内检测到 ${directMatches.length} 道题目，单题导入仅支持 1 道题；批量导入请使用题库页「从 Hydro 导入」`);
     }
     if (topDirs.length === 1) {
-        const wrapper = path.join(extractDir, topDirs[0].name);
-        const nestedEntries = await fs.readdir(wrapper, { withFileTypes: true });
+        const wrapper = topDirs[0][1];
+        const nestedEntries = await listDirEntries(wrapper);
         const nestedMatches: string[] = [];
-        for (const entry of nestedEntries) {
-            if (!entry.isDirectory() || isIgnoredName(entry.name)) continue;
-            const candidate = path.join(wrapper, entry.name);
+        for (const [entry, candidate] of nestedEntries) {
+            if (!entry.isDirectory()) continue;
             // eslint-disable-next-line no-await-in-loop
-            if (await fs.pathExists(path.join(candidate, 'problem.yaml'))) {
+            if (hasProblemYamlEntry(await readDirIfExists(candidate))) {
                 nestedMatches.push(candidate);
             }
         }
@@ -134,24 +204,15 @@ export function normalizeCheckerFilename(
     return changed;
 }
 
-async function listDirEntries(dir: string): Promise<[fs.Dirent, string][]> {
-    if (!(await fs.pathExists(dir))) return [];
-    const stat = await fs.stat(dir);
-    if (!stat.isDirectory()) return [];
-    const entries = await fs.readdir(dir, { withFileTypes: true });
-    return entries
-        .filter((entry) => !isIgnoredName(entry.name))
-        .map((entry) => [entry, path.join(dir, entry.name)]);
-}
-
 async function putParsedFile(
     target: Map<string, ParsedPackageFile>,
     name: string,
     filepath: string,
 ): Promise<void> {
     validateSafeFilename(name, '文件');
-    const stat = await fs.stat(filepath);
-    target.set(name, { name, filepath, size: stat.size });
+    const size = await statRegularFileNoFollow(filepath);
+    if (size === null) throw new Error(`文件不存在或为非法符号链接：${name}`);
+    target.set(name, { name, filepath, size });
 }
 
 function parseYamlProblemDoc(rawYaml: string): Record<string, any> {
@@ -171,11 +232,12 @@ async function parseManifestStatements(
     problemDir: string,
     manifest: unknown,
     additionalDirEntries: [fs.Dirent, string][],
-): Promise<{ statements: StatementEntry[], sourceFiles: string[] }> {
+): Promise<{ statements: StatementEntry[], sourceFileCount: number, sourceTotalSize: number }> {
     if (!Array.isArray(manifest)) throw new TypeError('problem.yaml 中的 statements 字段必须是数组');
     const names = new Set<string>();
     const statements: StatementEntry[] = [];
-    const sourceFiles: string[] = [];
+    let sourceFileCount = 0;
+    let sourceTotalSize = 0;
 
     for (const entry of manifest) {
         if (!entry || typeof entry !== 'object' || Array.isArray(entry)) {
@@ -201,26 +263,25 @@ async function parseManifestStatements(
             || (isSource && filename === 'problem.yaml')) {
             throw new Error(`题面 ${name} 引用的文件不合法：${String(filename)}`);
         }
-        if (!isSource && !additionalDirEntries.some(([f]) => f.isFile() && f.name === filename)) {
-            throw new Error(`题面 ${name} 引用的附加文件不存在：additional_file/${filename}`);
-        }
-        const loc = path.join(problemDir, ...(isSource ? [] : ['additional_file']), filename);
-        // eslint-disable-next-line no-await-in-loop
-        const stat = await fs.lstat(loc).catch(() => null);
-        if (!stat?.isFile()) {
-            throw new Error(`题面文件不存在：${isSource ? filename : `additional_file/${filename}`}`);
-        }
         if (isSource) {
-            sourceFiles.push(loc);
+            const loc = path.join(problemDir, filename);
             // eslint-disable-next-line no-await-in-loop
-            const content = await fs.readFile(loc, 'utf8');
-            statements.push({ name, lang, content });
+            const readRes = await readFileUtf8NoFollow(loc);
+            if (!readRes) {
+                throw new Error(`题面文件不存在：${filename}`);
+            }
+            sourceFileCount++;
+            sourceTotalSize += readRes.size;
+            statements.push({ name, lang, content: readRes.content });
         } else {
+            if (!additionalDirEntries.some(([f]) => f.isFile() && f.name === filename)) {
+                throw new Error(`题面 ${name} 引用的附加文件不存在：additional_file/${filename}`);
+            }
             statements.push({ name, lang, file: filename });
         }
     }
 
-    return { statements, sourceFiles };
+    return { statements, sourceFileCount, sourceTotalSize };
 }
 
 /**
@@ -231,11 +292,11 @@ export async function parseSingleProblemPackage(
     problemDir: string,
     options: ParseProblemPackageOptions,
 ): Promise<ParsedProblemPackage> {
-    const yamlPath = path.join(problemDir, 'problem.yaml');
-    if (!(await fs.pathExists(yamlPath))) {
+    const yamlRes = await readFileUtf8NoFollow(path.join(problemDir, 'problem.yaml'));
+    if (!yamlRes) {
         throw new Error('压缩包中未找到 problem.yaml');
     }
-    const pdoc = parseYamlProblemDoc(await fs.readFile(yamlPath, 'utf8'));
+    const pdoc = parseYamlProblemDoc(yamlRes.content);
     const rawTitle = pdoc.title ?? pdoc.name;
     if (typeof rawTitle !== 'string' || !rawTitle.trim()) {
         throw new Error('problem.yaml 缺少有效的题目标题 title');
@@ -262,19 +323,22 @@ export async function parseSingleProblemPackage(
     const hasHidden = Object.hasOwn(pdoc, 'hidden') && typeof pdoc.hidden === 'boolean';
     const hidden = hasHidden ? Boolean(pdoc.hidden) : undefined;
 
-    const additionalDirEntries = await listDirEntries(path.join(problemDir, 'additional_file'));
+    const additionalDirResult = await readDirIfExists(path.join(problemDir, 'additional_file'));
+    const additionalDirEntries = additionalDirResult ?? [];
     const hasStatements = Object.hasOwn(pdoc, 'statements');
     const statements: StatementEntry[] = [];
-    let manifestSourceFiles: string[] = [];
+    let manifestSourceCount = 0;
+    let manifestSourceSize = 0;
 
     if (hasStatements) {
         const parsed = await parseManifestStatements(problemDir, pdoc.statements, additionalDirEntries);
         statements.push(...parsed.statements);
-        manifestSourceFiles = parsed.sourceFiles;
+        manifestSourceCount = parsed.sourceFileCount;
+        manifestSourceSize = parsed.sourceTotalSize;
     } else {
-        const override = findOverrideContent(problemDir, 'problem')
-            ?? findOverrideContent(path.join(problemDir, 'statement'), 'problem')
-            ?? findOverrideContent(path.join(problemDir, 'problem_statement'), 'problem');
+        const override = await findOverrideContent(problemDir, 'problem')
+            ?? await findOverrideContent(path.join(problemDir, 'statement'), 'problem')
+            ?? await findOverrideContent(path.join(problemDir, 'problem_statement'), 'problem');
         const defaultLang = options.defaultLang || 'zh';
         const rawContent = override?.content ?? pdoc.content?.toString() ?? 'No content';
         statements.push(...normalizeStatements(rawContent, defaultLang, Boolean(pdoc.html)));
@@ -284,7 +348,7 @@ export async function parseSingleProblemPackage(
     const additionalMap = new Map<string, ParsedPackageFile>();
 
     let hasTestdata = false;
-    let hasAdditionalFiles = await fs.pathExists(path.join(problemDir, 'additional_file'));
+    let hasAdditionalFiles = additionalDirResult !== null;
 
     for (const dirName of ['testdata', 'attachments', 'generators', 'include']) {
         // eslint-disable-next-line no-await-in-loop
@@ -339,10 +403,12 @@ export async function parseSingleProblemPackage(
 
     let config: ProblemConfigFile = {};
     let configChanged = false;
-    const configFile = testdataMap.get('config.yaml');
-    if (configFile?.filepath) {
+    const configRes = testdataMap.has('config.yaml')
+        ? await readFileUtf8NoFollow(path.join(problemDir, 'testdata', 'config.yaml'))
+        : null;
+    if (configRes) {
         try {
-            const parsedCfg = yaml.load(await fs.readFile(configFile.filepath, 'utf8'));
+            const parsedCfg = yaml.load(configRes.content);
             if (parsedCfg && typeof parsedCfg === 'object' && !Array.isArray(parsedCfg)) {
                 config = parsedCfg as ProblemConfigFile;
             } else if (parsedCfg !== undefined && parsedCfg !== null) {
@@ -375,9 +441,9 @@ export async function parseSingleProblemPackage(
         }
     }
 
-    const djIniPath = path.join(problemDir, 'domjudge-problem.ini');
-    if (await fs.pathExists(djIniPath)) {
-        const lines = (await fs.readFile(djIniPath, 'utf8')).split('\n');
+    const djIniRes = await readFileUtf8NoFollow(path.join(problemDir, 'domjudge-problem.ini'));
+    if (djIniRes) {
+        const lines = djIniRes.content.split('\n');
         const djConfig: Record<string, string> = {};
         for (const line of lines) {
             const idx = line.indexOf('=');
@@ -446,13 +512,10 @@ export async function parseSingleProblemPackage(
 
     const testdataFiles = Array.from(testdataMap.values());
     const additionalFiles = Array.from(additionalMap.values());
-    const manifestSourceSizes = await Promise.all(
-        manifestSourceFiles.map(async (loc) => (await fs.stat(loc)).size),
-    );
-    const totalCount = testdataFiles.length + additionalFiles.length + manifestSourceFiles.length;
+    const totalCount = testdataFiles.length + additionalFiles.length + manifestSourceCount;
     const totalSize = [...testdataFiles, ...additionalFiles]
         .reduce((sum, item) => sum + item.size, 0)
-        + manifestSourceSizes.reduce((sum, s) => sum + s, 0);
+        + manifestSourceSize;
 
     if (totalCount > options.maxFiles) {
         throw new Error(`文件数量超出系统限制（当前 ${totalCount} 个，上限 ${options.maxFiles} 个）`);

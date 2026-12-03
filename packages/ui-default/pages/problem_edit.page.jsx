@@ -438,7 +438,10 @@ export default new NamedPage(['problem_create', 'problem_edit'], () => {
         return;
       }
       Notification.success('导入成功，正在跳转...');
-      window.location.href = data?.url || (res.redirected ? res.url : window.location.href);
+      const nextUrl = typeof data?.url === 'string' && /^\/(?!\/)/.test(data.url)
+        ? data.url
+        : window.location.href;
+      window.location.href = nextUrl;
     } catch (err) {
       Notification.error(err?.message || '网络错误，导入失败');
     } finally {

@@ -161,3 +161,59 @@ test('parseSingleProblemPackage normalizes .cpp checkers to .cc.cc17o2, preserve
     assert.equal(config20.checker, 'checker.cc.cc20o2');
     assert(map20.has('checker.cc.cc20o2'));
 });
+
+test('parseSingleProblemPackage handles statements manifest (source & file) and rejects missing files or symlinks', async () => {
+    await withTempDir(async (dir) => {
+        await fs.ensureDir(path.join(dir, 'additional_file'));
+        await fs.writeFile(path.join(dir, 'problem_zh.md'), 'Manifest statement body\n');
+        await fs.writeFile(path.join(dir, 'additional_file', 'statement.pdf'), '%PDF-1.4\n');
+        await fs.writeFile(path.join(dir, 'problem.yaml'), [
+            'title: Manifest Problem',
+            'statements:',
+            '  - name: zh.md',
+            '    lang: zh',
+            '    source: problem_zh.md',
+            '  - name: statement.pdf',
+            '    lang: zh',
+            '    file: statement.pdf',
+        ].join('\n'));
+
+        const pkg = await parseSingleProblemPackage(dir, {
+            defaultLang: 'zh',
+            maxFiles: 20,
+            maxTotalSize: 1024 * 1024,
+        });
+        assert.equal(pkg.title, 'Manifest Problem');
+        assert.equal(pkg.statements.length, 2);
+        assert.equal(pkg.statements[0].content, 'Manifest statement body\n');
+        assert.equal(pkg.statements[1].file, 'statement.pdf');
+
+        // Missing referenced additional file should fail
+        await fs.remove(path.join(dir, 'additional_file', 'statement.pdf'));
+        await assert.rejects(
+            () => parseSingleProblemPackage(dir, { defaultLang: 'zh', maxFiles: 20, maxTotalSize: 1024 * 1024 }),
+            /引用的附加文件不存在/,
+        );
+    });
+
+    await withTempDir(async (dir) => {
+        await fs.writeFile(path.join(dir, 'secret.txt'), 'secret\n');
+        await fs.writeFile(path.join(dir, 'problem.yaml'), [
+            'title: Symlink Test',
+            'statements:',
+            '  - name: zh.md',
+            '    lang: zh',
+            '    source: link.md',
+        ].join('\n'));
+        try {
+            await fs.symlink(path.join(dir, 'secret.txt'), path.join(dir, 'link.md'));
+        } catch {
+            // Skip symlink subtest on filesystems that disallow symlinks
+            return;
+        }
+        await assert.rejects(
+            () => parseSingleProblemPackage(dir, { defaultLang: 'zh', maxFiles: 20, maxTotalSize: 1024 * 1024 }),
+            /题面文件不存在/,
+        );
+    });
+});

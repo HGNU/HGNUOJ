@@ -862,8 +862,11 @@ export class ProblemModel {
     static async importSingleZip(domainId: string, zipPath: string, options: SingleZipImportOptions) {
         const ddoc = await DomainModel.get(domainId);
         if (!ddoc) throw new NotFoundError(domainId);
-        const tmpdir = path.join(os.tmpdir(), 'hydro', `${Math.random()}.single-import`);
+        let tmpdir = '';
         try {
+            const tempRoot = path.join(os.tmpdir(), 'hydro');
+            await fs.ensureDir(tempRoot);
+            tmpdir = await fs.mkdtemp(path.join(tempRoot, 'single-import-'));
             const zip = new ZipReader(Readable.toWeb(fs.createReadStream(zipPath)));
             let entries: Entry[];
             try {
@@ -982,7 +985,7 @@ export class ProblemModel {
                 additionalFileCount: pkg.additionalFiles.length,
             };
         } finally {
-            await fs.remove(tmpdir).catch(() => null);
+            if (tmpdir) await fs.remove(tmpdir).catch(() => null);
             if (options.delSource && zipPath) await fs.remove(zipPath).catch(() => null);
         }
     }
