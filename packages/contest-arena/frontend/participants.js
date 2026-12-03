@@ -16,6 +16,7 @@
     let searchRequest;
     let confirmation;
     let locationUid;
+    let genderChanged = false;
     let importResult;
     let importToken = '';
     const noticeKey = `hgnu-participants:${location.pathname}`;
@@ -200,6 +201,9 @@
                 if (typeof group.unrank === 'boolean') {
                     box.append(node('p', group.unrank ? '打星参赛' : '正式参赛', 'participant-duplicate-location'));
                 }
+                if (group.participantGender) {
+                    box.append(node('p', `性别：${group.participantGender}`, 'participant-duplicate-location'));
+                }
                 if (group.location) {
                     box.append(node('p', `教室：${group.location.classroom || '未填写'} · 座位号：${group.location.seat || '未填写'}`,
                         'participant-duplicate-location'));
@@ -257,6 +261,17 @@
             });
             heading.append(node('strong', `${item.className} · ${item.name} (${item.uname})`), button);
             const fields = node('div', undefined, 'participant-location-fields');
+            const genderField = node('label', '性别');
+            const gender = node('select', undefined, 'textbox');
+            for (const [value, label] of [['', '未填写'], ['男', '男'], ['女', '女']]) {
+                const option = node('option', label);
+                option.value = value;
+                gender.append(option);
+            }
+            gender.value = item.participantGender ?? '';
+            gender.addEventListener('change', () => { item.participantGender = gender.value || null; });
+            genderField.append(gender);
+            fields.append(genderField);
             for (const [key, label, maxLength] of [['classroom', '教室', 100], ['seat', '座位号', 40]]) {
                 const field = node('label', label); const input = node('input', undefined, 'textbox');
                 input.type = 'text';
@@ -336,7 +351,9 @@
             const data = await request('add', {
                 uids: [...chosen.keys()],
                 unrank: root.querySelector('[data-unrank]').checked,
-                locations: Object.fromEntries([...chosen.values()].map((item) => [item.uid, { classroom: item.classroom, seat: item.seat }])),
+                locations: Object.fromEntries([...chosen.values()].map((item) => [item.uid, {
+                    classroom: item.classroom, seat: item.seat, participantGender: item.participantGender,
+                }])),
             });
             addDialog.close();
             if (data.failed?.length) showResult(data);
@@ -439,6 +456,9 @@
         root.querySelector('[data-location-person]').textContent = `${row.dataset.class} · ${row.dataset.name}`;
         root.querySelector('[data-location-classroom]').value = row.dataset.classroom;
         root.querySelector('[data-location-seat]').value = row.dataset.seat;
+        root.querySelector('[data-location-gender-field]').hidden = locationUid < 0;
+        root.querySelector('[data-location-gender]').value = row.dataset.gender;
+        genderChanged = false;
         root.querySelector('[data-location-error]').hidden = true;
         locationDialog.showModal(); root.querySelector('[data-location-classroom]').focus();
     }
@@ -448,13 +468,15 @@
             else confirmAction(button.dataset.rowAction, [+button.dataset.uid]);
         });
     }
+    root.querySelector('[data-location-gender]').addEventListener('change', () => { genderChanged = true; });
     root.querySelector('[data-location-save]').addEventListener('click', () => working(async () => {
         const data = await request('location', { uids: [locationUid], location: {
             classroom: root.querySelector('[data-location-classroom]').value,
             seat: root.querySelector('[data-location-seat]').value,
+            participantGender: locationUid > 0 && genderChanged ? root.querySelector('[data-location-gender]').value || null : undefined,
         } });
         if (data.failed?.length) throw new Error(data.failed[0].reason);
-        locationDialog.close(); reload('座位已保存。');
+        locationDialog.close(); reload('参赛资料已保存。');
     }, root.querySelector('[data-location-error]')));
     locationDialog.addEventListener('keydown', (event) => {
         if (event.key === 'Enter' && event.target.matches('input') && !busy) {

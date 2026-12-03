@@ -3,7 +3,9 @@ import { createRequire } from 'node:module';
 import test from 'node:test';
 const require = createRequire(import.meta.url);
 require('@hydrooj/register');
-const { participantLocation, locationAssignments, groupRosterEntries }: typeof import('./seating') = require('./seating.ts');
+const {
+    participantLocation, locationAssignments, groupRosterEntries, rosterGender, isFemaleIndividual,
+}: typeof import('./seating') = require('./seating.ts');
 
 test('contest locations allow optional room and textual seats without losing leading zeros', () => {
     assert.deepEqual(participantLocation({ classroom: ' 逸夫楼301 ', seat: ' 001 ' }), { classroom: '逸夫楼301', seat: '001' });
@@ -44,4 +46,35 @@ test('roster deduplication distinguishes starred, official and legacy rows', () 
     const base = { className: '软工2601', name: '张三' };
     const rows = groupRosterEntries([false, true, undefined, true].map((unrank, i) => ({ ...base, line: i + 2, unrank })));
     assert.deepEqual(rows.map((row) => row.lines), [[2], [3, 5], [4]]);
+});
+
+test('roster gender is optional and conflicting imported values remain separate', () => {
+    assert.equal(rosterGender(''), undefined);
+    assert.equal(rosterGender(' 女 '), '女');
+    assert.equal(rosterGender('男'), '男');
+    assert.throws(() => rosterGender('N'), /性别/);
+    const base = { className: '软工2601', name: '同名选手' };
+    const rows = groupRosterEntries([
+        { ...base, line: 2, participantGender: '女' },
+        { ...base, line: 3, participantGender: '男' },
+        { ...base, line: 4, participantGender: '女' },
+    ]);
+    assert.deepEqual(rows.map((row) => row.lines), [[2, 4], [3]]);
+});
+
+test('female highlighting requires an official individual recorded as female on the contest roster', () => {
+    assert.equal(isFemaleIndividual({ uid: 1, participantGender: '女' }), true);
+    assert.equal(isFemaleIndividual({ uid: 1, participantGender: '男' }), false);
+    assert.equal(isFemaleIndividual({ uid: 1 }), false);
+    assert.equal(isFemaleIndividual({ uid: 1, participantGender: null }), false);
+    assert.equal(isFemaleIndividual({ uid: 1, participantGender: '女', unrank: true }), false);
+    assert.equal(isFemaleIndividual({ uid: -1, participantGender: '女', members: [1, 2] }), false);
+});
+
+test('participant editing accepts an explicit empty gender as well as an omitted field', () => {
+    assert.deepEqual(participantLocation({ seat: '01', participantGender: '女' }),
+        { classroom: '', seat: '01', participantGender: '女' });
+    assert.equal(participantLocation({ participantGender: null }).participantGender, null);
+    assert.equal(participantLocation({}).participantGender, undefined);
+    assert.throws(() => participantLocation({ participantGender: '无效' }), /性别/);
 });

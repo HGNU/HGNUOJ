@@ -1,19 +1,30 @@
 import { randomInt } from 'crypto';
+import { USER_GENDER_FEMALE, USER_GENDER_MALE } from '@hydrooj/common/status';
 
-export const studentImportFields = ['realname', 'username', 'password', 'classname', 'stuid', 'qq'] as const;
-export const studentImportHeaders = ['姓名', '用户名', '密码', '班级', '学号', 'QQ号'];
-export const studentExportFields = ['realname', 'username', 'password', 'classname', 'stuid', 'email'] as const;
-export const studentExportHeaders = ['姓名', '用户名', '密码', '班级', '学号', '邮箱'];
+export const studentImportFields = ['realname', 'username', 'password', 'classname', 'stuid', 'qq', 'gender'] as const;
+export const studentImportHeaders = ['姓名', '用户名', '密码', '班级', '学号', 'QQ号', '性别'];
+export const studentExportFields = ['realname', 'username', 'password', 'classname', 'stuid', 'email', 'gender'] as const;
+export const studentExportHeaders = ['姓名', '用户名', '密码', '班级', '学号', '邮箱', '性别'];
 export const studentImportLimit = 1000;
 export type StudentImportField = (typeof studentImportFields)[number];
 export type StudentImportRow = Record<StudentImportField, string> & { key: string };
 
 export function studentColumnsFromHeaders(headers: string[]): StudentImportField[] {
-    if (headers.length !== studentImportHeaders.length || new Set(headers).size !== headers.length
-        || !headers.every((header) => studentImportHeaders.includes(header))) {
+    const expected = headers.length === studentImportHeaders.length - 1
+        ? studentImportHeaders.slice(0, -1)
+        : studentImportHeaders;
+    if (headers.length !== expected.length || new Set(headers).size !== headers.length
+        || !headers.every((header) => expected.includes(header))) {
         throw new Error(`请使用导入模板，第一行依次为：${studentImportHeaders.join('、')}`);
     }
     return headers.map((header) => studentImportFields[studentImportHeaders.indexOf(header)]);
+}
+
+export function studentAccountGender(value: string) {
+    if (value === '') return undefined;
+    if (value === '男') return USER_GENDER_MALE;
+    if (value === '女') return USER_GENDER_FEMALE;
+    throw new Error('性别请填写“男”或“女”，也可留空');
 }
 
 export function studentImportAccount(input: string) {
@@ -68,7 +79,7 @@ function splitLine(line: string) {
 export function studentRowsFromText(text: unknown) {
     if (typeof text !== 'string' || Buffer.byteLength(text) > 4 * 1024 * 1024) throw new Error('导入内容不能超过 4 MiB');
     const rows: Record<string, string>[] = [];
-    let columns: readonly StudentImportField[] = studentImportFields;
+    let columns: readonly StudentImportField[];
     for (const [i, line] of text
         .replace(/^\uFEFF/, '')
         .split(/\r?\n/)
@@ -80,12 +91,15 @@ export function studentRowsFromText(text: unknown) {
         } catch (error) {
             throw new Error(`第 ${i + 1} 行：${error.message}`);
         }
-        if (!rows.length && cells.includes('QQ号')) {
+        if (!columns && !rows.length && cells.includes('QQ号')) {
             columns = studentColumnsFromHeaders(cells);
             continue;
         }
-        if (cells.length !== 6) throw new Error(`第 ${i + 1} 行应有六列：${studentImportHeaders.join('、')}`);
-        rows.push(Object.fromEntries(columns.map((key, index) => [key, cells[index]])));
+        const rowColumns = columns || (cells.length === studentImportFields.length - 1
+            ? studentImportFields.slice(0, -1)
+            : studentImportFields);
+        if (cells.length !== rowColumns.length) throw new Error(`第 ${i + 1} 行列数不匹配：${studentImportHeaders.join('、')}`);
+        rows.push(Object.fromEntries(rowColumns.map((key, index) => [key, cells[index]])));
         if (rows.length > studentImportLimit) throw new Error(`一次最多导入 ${studentImportLimit} 名学生`);
     }
     return rows;

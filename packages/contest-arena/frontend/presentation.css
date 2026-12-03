@@ -31,9 +31,10 @@ body{padding-top:72px;padding-bottom:32px}
 .submission-detail-meta{display:flex;flex-wrap:wrap;gap:0}.submission-detail-meta>span{padding:8px}.submission-verdict{font-size:16px;font-weight:400;margin:0;padding:8px}.compilation-section{border-top:1px solid #dee2e6;margin:16px 0;padding-top:16px}.compilation-section h3{font-size:16px;font-weight:500;line-height:1.2;text-align:center;margin:0 0 8px}.compilation-section .nodata{margin-bottom:0}
 .problem-statement h1{font-size:24px;text-align:left;font-weight:600}.problem-statement h2{font-size:22px;text-align:left}.problem-statement h3{font-size:19px;text-align:left}
 .compiler-output{font-size:14px;border:0;border-top:1px dotted silver;border-bottom:1px dotted silver;background:#fafafa;margin:0;padding:5px;max-height:300px;overflow:auto;white-space:pre}
-.submission-download{margin:16px 8px}.submission-source{margin-top:20px}.submission-source>summary{cursor:pointer;color:#6c757d}.submission-source .source-actions{text-align:right;margin:10px 0}.source-code{max-height:400px}.submission-detail-page{max-width:1000px}
+.submission-download{display:flex;align-items:center;flex-wrap:wrap;gap:8px;margin:16px 8px}.submission-download form{margin:0}.submission-source{margin-top:20px}.submission-source>summary{cursor:pointer;color:#6c757d}.submission-source .source-actions{text-align:right;margin:10px 0}.source-code{max-height:400px}.submission-detail-page{max-width:1000px}
 .submission-detail-meta{overflow-wrap:anywhere;font-size:14px;color:#495057}.submission-detail-meta>span{padding:4px 8px}
 .judging-section{margin:20px 8px 0;padding-top:16px;border-top:1px solid #dee2e6;min-width:0}
+.judging-section>summary{cursor:pointer;font-size:18px;margin-bottom:12px}
 .judging-section h3{font-size:18px;font-weight:500;margin:0 0 12px}.judging-section h3 .text-muted{font-size:14px;font-weight:400}
 .judging-summary{display:grid;grid-template-columns:repeat(auto-fit,minmax(140px,1fr));gap:12px 20px;margin:0}
 .judging-summary dt{font-size:13px;color:#6c757d;font-weight:400}.judging-summary dd{margin:4px 0 0;font-size:15px;font-variant-numeric:tabular-nums;overflow-wrap:anywhere}

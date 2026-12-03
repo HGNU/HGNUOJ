@@ -148,6 +148,7 @@ export interface BaseUser {
     uname: string;
     mail: string;
     avatar: string;
+    gender?: number | string;
     school?: string;
     displayName?: string;
     studentId?: string;
@@ -303,6 +304,7 @@ export interface Tdoc extends Document {
     langs?: string[];
     allowTeam?: boolean;
     medals?: { gold: number, silver: number, bronze: number };
+    bestFemaleCount?: number;
 
     /**
      * In hours
@@ -497,6 +499,7 @@ export interface ContestStatusDoc extends StatusDocBase, ContestStat {
     members?: number[];
     classroom?: string;
     seat?: string;
+    participantGender?: '男' | '女' | null;
     registrationCancelled?: boolean;
     registrationCancelledAt?: Date;
     registrationCancelledBy?: number;

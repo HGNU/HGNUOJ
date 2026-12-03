@@ -1,6 +1,6 @@
 const test = require('node:test');
 const assert = require('node:assert/strict');
-const { studentPassword, studentRowsFromText, normalizeStudentRows, studentImportAccount } = require('./student-import.ts');
+const { studentPassword, studentRowsFromText, normalizeStudentRows, studentImportAccount, studentAccountGender } = require('./student-import.ts');
 const { validStudentClass, validStudentId } = require('./student-info.ts');
 
 test('student metadata supports external schools and alphanumeric identifiers while retaining bounds', () => {
@@ -37,7 +37,7 @@ test('name-first CSV, Excel tab paste and quoted passwords preserve six columns 
     assert.equal(studentRowsFromText(row.replaceAll(',', '\t'))[0].stuid, '2026310000001');
     assert.equal(studentRowsFromText('张三,student,"abc,12""34",软工2601,2026310000001,12345678')[0].password, 'abc,12"34');
     assert.equal(studentRowsFromText(`\uFEFF姓名,用户名,密码,班级,学号,QQ号\r\n${row}\r\n`)[0].qq, '12345678');
-    for (const invalid of ['a,b', 'a,b,c,d,e,f,g', 'a,b,"bad,c,d,e', 'a,b,"bad"oops,c,d,e']) { assert.throws(() => studentRowsFromText(invalid)); }
+    for (const invalid of ['a,b', 'a,b,c,d,e,f,g,h', 'a,b,"bad,c,d,e', 'a,b,"bad"oops,c,d,e']) { assert.throws(() => studentRowsFromText(invalid)); }
 });
 
 test('header-based text import preserves each field in both new and previously downloaded templates', () => {
@@ -65,4 +65,16 @@ test('input normalization preserves textual identifiers, trims values and ignore
     assert.throws(() => normalizeStudentRows([{ key: '1' }, { key: '1' }]));
     assert.throws(() => normalizeStudentRows([{ stuid: 2026000000001 }]));
     assert.throws(() => normalizeStudentRows(Array.from({ length: 1001 }, () => ({}))));
+});
+
+test('optional gender column supports old spreadsheets and maps to account values', () => {
+    const header = '姓名,用户名,密码,班级,学号,QQ号,性别';
+    const row = '张三,student,abc123,学校,HBUE001,12345678';
+    assert.equal(studentRowsFromText(`${header}\n${row},男`)[0].gender, '男');
+    assert.equal(studentRowsFromText(`${row},女`)[0].gender, '女');
+    assert.equal(studentRowsFromText(row)[0].gender, undefined);
+    assert.equal(studentAccountGender('男'), 0);
+    assert.equal(studentAccountGender('女'), 1);
+    assert.equal(studentAccountGender(''), undefined);
+    assert.throws(() => studentAccountGender('无效'), /性别/);
 });

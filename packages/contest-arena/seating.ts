@@ -1,8 +1,18 @@
 import { identityKey } from './mode-policy';
 
+export type ParticipantGender = '男' | '女';
+
+export function rosterGender(value: string): ParticipantGender | undefined {
+    const gender = value.trim();
+    if (!gender) return undefined;
+    if (gender === '男' || gender === '女') return gender;
+    throw new Error('性别请填写“男”或“女”，未提供可留空');
+}
+
 export interface ParticipantLocation {
     classroom: string;
     seat: string;
+    participantGender?: ParticipantGender | null;
 }
 
 export function participantLocation(input: unknown): ParticipantLocation {
@@ -16,11 +26,28 @@ export function participantLocation(input: unknown): ParticipantLocation {
         if (text.length > limit || control) throw new Error(`${label}最多 ${limit} 个字符，不能包含换行或控制字符`);
         return text;
     };
-    return { classroom: field('classroom', '教室', 100), seat: field('seat', '座位号', 40) };
+    const result: ParticipantLocation = { classroom: field('classroom', '教室', 100), seat: field('seat', '座位号', 40) };
+    const gender = (input as { participantGender?: unknown }).participantGender;
+    if (typeof gender === 'string') result.participantGender = rosterGender(gender) ?? null;
+    else if (gender === null) result.participantGender = null;
+    else if (gender !== undefined) throw new Error('性别请填写“男”或“女”');
+    return result;
 }
 
-export const assignmentKey = (location?: ParticipantLocation, unrank?: boolean) =>
-    JSON.stringify([location?.classroom, location?.seat, unrank]);
+export interface RosterRegistration {
+    unrank?: boolean;
+    participantGender?: ParticipantGender;
+}
+
+export function isFemaleIndividual(row: {
+    uid: number; members?: number[]; unrank?: boolean; participantGender?: ParticipantGender | null;
+}) {
+    return row.uid > 0 && !row.members?.length && !row.unrank
+        && row.participantGender === '女';
+}
+
+export const assignmentKey = (location?: ParticipantLocation, unrank?: boolean, participantGender?: ParticipantGender) =>
+    JSON.stringify([location?.classroom, location?.seat, unrank, participantGender]);
 
 export function locationAssignments(input: unknown, uids: number[]) {
     const locations = new Map<number, ParticipantLocation>();
@@ -34,18 +61,17 @@ export function locationAssignments(input: unknown, uids: number[]) {
     return locations;
 }
 
-export interface RosterEntry {
+export interface RosterEntry extends RosterRegistration {
     line: number;
     className: string;
     name: string;
     location?: ParticipantLocation;
-    unrank?: boolean;
 }
 
 export function groupRosterEntries(rows: RosterEntry[]) {
     const groups = new Map<string, RosterEntry & { lines: number[] }>();
     for (const row of rows) {
-        const key = JSON.stringify([identityKey(row.className, row.name), assignmentKey(row.location, row.unrank)]);
+        const key = JSON.stringify([identityKey(row.className, row.name), assignmentKey(row.location, row.unrank, row.participantGender)]);
         if (groups.has(key)) groups.get(key).lines.push(row.line);
         else groups.set(key, { ...row, lines: [row.line] });
     }

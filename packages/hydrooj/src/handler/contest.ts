@@ -480,22 +480,30 @@ export class ContestEditHandler extends Handler {
     @param('gold', Types.UnsignedInt, true)
     @param('silver', Types.UnsignedInt, true)
     @param('bronze', Types.UnsignedInt, true)
+    @param('bestFemaleCount', [
+        (count) => (count === 0 || count ? Number(count) : undefined),
+        (count) => Types.UnsignedInt[1](count) && +count <= 10000,
+        'convert',
+    ])
     async postUpdate(
         domainId: string, tid: ObjectId, beginAtDate: string, beginAtTime: string, duration: number,
         title: string, content: string, rule: string, _pids: string, rated = false,
         _code = '', autoHide = false, assign: string[] = [], lock: number = null,
         contestDuration: number = null, maintainer: number[] = [], allowViewCode = false, allowPrint = false,
         keepScoreboardHidden = false, allowTeam = false, langs: string[] = [],
-        gold?: number, silver?: number, bronze?: number,
+        gold?: number, silver?: number, bronze?: number, bestFemaleCount?: number,
     ) {
         content = content?.trim() || ' ';
         if (!Object.keys(contest.RULES).includes(rule) || contest.RULES[rule].hidden) throw new ValidationError('rule');
-        const medalOptions = rule === 'icpc_domjudge' ? { medals: {
-            gold: gold ?? this.tdoc?.medals?.gold ?? 0,
-            silver: silver ?? this.tdoc?.medals?.silver ?? 0,
-            bronze: bronze ?? this.tdoc?.medals?.bronze ?? 0,
-        } } : {};
-        if ('medals' in medalOptions && Object.values(medalOptions.medals)
+        const awardOptions = rule === 'icpc_domjudge' ? {
+            medals: {
+                gold: gold ?? this.tdoc?.medals?.gold ?? 0,
+                silver: silver ?? this.tdoc?.medals?.silver ?? 0,
+                bronze: bronze ?? this.tdoc?.medals?.bronze ?? 0,
+            },
+            bestFemaleCount: bestFemaleCount ?? this.tdoc?.bestFemaleCount ?? 0,
+        } : {};
+        if ('medals' in awardOptions && Object.values(awardOptions.medals)
             .some((count) => !Number.isSafeInteger(count) || count < 0 || count > 10000)) throw new ValidationError('奖牌数量');
         if (autoHide) this.checkPerm(PERM.PERM_EDIT_PROBLEM);
         allowTeam ||= !!this.tdoc?.allowTeam;
@@ -509,7 +517,7 @@ export class ContestEditHandler extends Handler {
         if (lockAt && contestDuration) throw new ValidationError('lockAt', 'duration');
         const options = {
             assign, _code, autoHide, lockAt, maintainer, allowViewCode, allowPrint: rule !== 'icpc_domjudge' && allowPrint,
-            keepScoreboardHidden, allowTeam, langs, ...medalOptions,
+            keepScoreboardHidden, allowTeam, langs, ...awardOptions,
             ...(rule === 'icpc_domjudge' && +lockAt !== +(this.tdoc?.lockAt || 0) ? { unlocked: false } : {}),
         };
         await problem.getList(domainId, pids, this.user.hasPerm(PERM.PERM_VIEW_PROBLEM_HIDDEN) || this.user._id, true);

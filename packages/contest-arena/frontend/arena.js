@@ -79,9 +79,11 @@
             if (!detailDialog.open || detailUrl !== href) return;
             if (!initial && hasDraft(detailDialog)) return;
             if (!initial && submission) {
-                const html = data.fragments?.['submission-status'];
-                if (typeof html !== 'string') throw new TypeError('Unable to refresh submission details.');
-                replaceDetailFragment(detailDialog.querySelector('[data-arena-live="submission-status"]'), html);
+                for (const key of ['submission-status', 'submission-judging']) {
+                    const html = data.fragments?.[key];
+                    if (typeof html !== 'string') throw new TypeError('Unable to refresh submission details.');
+                    replaceDetailFragment(detailDialog.querySelector(`[data-arena-live="${key}"]`), html);
+                }
             } else {
                 if (typeof data.html !== 'string') throw new TypeError('Unable to load details. Reload the page and try again.');
                 detailDialog.querySelector('#detail-title').textContent = data.title;
@@ -288,7 +290,7 @@
                 const target = document.querySelector(`[data-arena-live="${key}"]`);
                 if (!target || rendered.get(key) === html) continue;
                 if (['jury-requests', 'clarification-details'].includes(key) && hasDraft(target)) continue;
-                if (key === 'submission-status') replaceDetailFragment(target, html);
+                if (key === 'submission-judging') replaceDetailFragment(target, html);
                 else if (target.querySelector('details[open]') && key === 'clarifications') {
                     const open = [...target.querySelectorAll('details')].map((el, i) => (el.open ? i : -1));
                     target.innerHTML = html;

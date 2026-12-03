@@ -53,3 +53,39 @@ test('a future binding cannot mask a registered warm-up; release reveals the mai
         await client.close();
     }
 });
+
+test('legacy roster reenrollment preserves a cancelled starred registration', async (t) => {
+    const loader = require('node:module');
+    const path = require.resolve('./enrollment.ts');
+    const previousModule = require.cache[path];
+    delete require.cache[path];
+    const original = loader._load;
+    const written: any[] = [];
+    const models = {
+        db: { collection: () => ({ updateMany: async () => {} }) },
+        PERM: {}, PRIV: {},
+        UserModel: { getById: async () => ({ hasPriv: () => true, gender: 1 }) },
+        ContestModel: {
+            getStatus: async () => ({ attend: 0, registrationCancelled: true, unrank: true }),
+            attend: async (_domain, _contest, _uid, payload) => { written.push(payload); },
+        },
+    };
+    const intercept = t.mock.method(loader, '_load', (id, ...args) => (
+        id === 'hydrooj' ? models : original.call(loader, id, ...args)
+    ));
+    let enroll: typeof import('./enrollment').enroll;
+    try {
+        ({ enroll } = require('./enrollment.ts'));
+    } finally {
+        intercept.mock.restore();
+        delete require.cache[path];
+        if (previousModule) require.cache[path] = previousModule;
+    }
+    const tdoc = { domainId: 'system', docId: new ObjectId(), rule: 'acm' };
+    assert.deepEqual((await enroll(tdoc, [12], 1, new Map([[12, { participantGender: '女' }]]))).added, [12]);
+    assert.equal(written[0].unrank, true);
+    assert.equal(written[0].participantGender, '女');
+    await enroll(tdoc, [12], 1, new Map([[12, { unrank: false }]]));
+    assert.equal(written[1].unrank, false);
+    assert.equal(written[1].participantGender, undefined);
+});

@@ -4,8 +4,8 @@ export default new NamedPage('manage_student_import', () => {
   const root = document.getElementById('student-import');
   if (!root || root.dataset.bound) return;
   root.dataset.bound = '1';
-  const fields = ['realname', 'classname', 'stuid', 'username', 'qq', 'password'];
-  const labels = { realname: '姓名', classname: '班级', stuid: '学号', username: '用户名', qq: 'QQ号', password: '密码' };
+  const fields = ['realname', 'classname', 'stuid', 'username', 'qq', 'password', 'gender'];
+  const labels = { realname: '姓名', classname: '班级', stuid: '学号', username: '用户名', qq: 'QQ号', password: '密码', gender: '性别' };
   const placeholders = {
     realname: '张三',
     classname: '软工2601',
@@ -13,6 +13,7 @@ export default new NamedPage('manage_student_import', () => {
     username: 'student01',
     qq: '123456789',
     password: '留空自动生成',
+    gender: '男 / 女',
   };
   const rows = new Map();
   const created = new Map();

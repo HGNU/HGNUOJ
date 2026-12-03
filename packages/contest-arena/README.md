@@ -63,8 +63,8 @@ share the same atomic operation, retaining the first sender and timestamp.
 Participant management stores an optional classroom and textual seat number per
 contest registration, for individuals or teams. Locations can be entered while
 adding accounts or edited later. The unstyled Excel template has class, name,
-classroom, seat and official participation columns. Two-column imports preserve
-existing locations. Templates with classroom and seat columns update them, including clearing blank cells.
+classroom, seat, official participation and gender columns. Two-column imports preserve
+existing locations and gender. Templates with classroom and seat columns update them, including clearing blank cells.
 Distinct seating rows for a class-name pair remain separate during duplicate-account
 review; conflicting assignments to the same account are rejected before confirming.
 Balloon management, courier notifications and the login-free phone task all use
@@ -94,8 +94,8 @@ opt-in is retained per account/contest, with explicit permission errors and
 deduplicated message notifications.
 
 Server-side scope checks bind all pages to domain/contest/participant identity.
-Public and jury scoreboards use separate projections. In-contest submission
-details do not expose testcase feedback. New state-changing arena forms require
+Public and jury scoreboards use separate projections. Onsite participant submissions
+show testcase feedback only to jury, including after the contest. New state-changing arena forms require
 a session-bound CSRF token; native submission/rejudging use Hydro's existing
 permission-checked handlers.
 Onsite history, source access and downloads retain the original participant's
@@ -176,8 +176,9 @@ the real team/display name even while its scoreboard row is hidden before start.
 The waiting page, two-column home screen and blue overview headings, problem
 card grids, compact submission/clarification tables, and large
 submission/clarification dialogs follow the installed DOMjudge 9.0.0 team
-templates. Submission times retain seconds. Source viewing is collapsed by
-default, with Hydro's source download retained. Upload the statement PDF to the
+templates. Submission times retain seconds. Source is initially expanded below
+compilation, with Hydro's source download retained. Test cases are collapsed
+by default for jury. Upload the statement PDF to the
 problem's additional files and click `设为现场赛题面`; filenames need not change.
 The selected file takes priority over legacy single-PDF/`statement.pdf` detection.
 Renaming preserves the selection; deleting or explicitly clearing it never
@@ -205,8 +206,13 @@ place. Clarification details also follow new replies, while automatic refresh
 preserves any message or jury reply currently being drafted.
 
 All contest rules share the participant-management screen. Its unstyled XLSX
-template has the headers `班级`, `姓名`, `教室`, `座位号` and `是否正式参赛（Y/N）`.
+template has the headers `班级`, `姓名`, `教室`, `座位号`, `是否正式参赛（Y/N）` and `性别`.
 Enter Y for an official participant or N for a starred participant, in either case.
+Gender accepts `男` and `女`. An explicit Excel value updates the contest entry.
+Omitted gender preserves an existing contest value and leaves a new entry blank.
+Contest administrators can edit or clear gender, classroom and seat after enrollment.
+The pink highlight and best female award use the gender recorded on the contest roster.
+Starred highlighting is on by default and can be disabled in each viewer’s browser.
 Importing again updates the participation status. Legacy two- and four-column
 templates preserve an existing status and register new participants as official.
 Imports match class and name exactly after trimming outer whitespace. Unambiguous rows import
@@ -242,6 +248,9 @@ and images. The full archive also includes active starred entrants. Pending judg
 from entrants in the selected archive block export. The full replay ranks all entrants
 by score and places ⭐ before a starred entrant's name, after the affiliation.
 Both archives use the same official ranking for medals and official submissions for fastest solves.
+A positive best female award count selects the top eligible individual participants
+recorded as female in the contest roster, with at least one solved problem.
+Ties at the cutoff share the award. Zero or an omitted count disables the award.
 All three medal definitions are explicit, even when a band has zero recipients,
 so Resolver cannot replace the configured counts with default awards. After
 the ceremony an administrator can use the existing scoreboard-unfreeze action.

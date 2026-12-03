@@ -15,6 +15,11 @@
           {% endif %}
           <p><strong>奖牌配置：</strong>金牌 {{ resolver.medals.gold }} 名，银牌 {{ resolver.medals.silver }} 名，铜牌 {{ resolver.medals.bronze }} 名。</p>
           <p>完整包中所有选手按成绩统一排名，打星选手姓名或队名前标有 ⭐。两个包的金银铜牌和最快解题奖都只颁给正式选手。</p>
+          {% if resolver.bestFemaleCount %}
+          <p><strong>最佳女生奖</strong> {{ resolver.bestFemaleCount }} 名。按本场性别和正式排名评选，参评者须为至少通过一题的正式个人选手。名额边界并列时共同获奖。</p>
+          {% else %}
+          <p><strong>最佳女生奖</strong> 未开启。</p>
+          {% endif %}
           <p><button class="primary rounded button" type="submit" name="scope" value="all"><span class="icon icon-download"></span> 下载完整滚榜包</button>
             <button class="primary rounded button" type="submit" name="scope" value="official"><span class="icon icon-download"></span> 下载正式参赛滚榜包</button></p>
         </form>
