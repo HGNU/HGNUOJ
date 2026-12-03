@@ -139,7 +139,7 @@ function buildCategoryFilter() {
 
 export default new NamedPage(['problem_create', 'problem_edit'], () => {
   let confirmed = false;
-  $(document).on('click', '[name="operation"]', (ev) => {
+  $(document).on('click', '#problem-edit-main-form [name="operation"][value="delete"]', (ev) => {
     ev.preventDefault();
     if (confirmed) {
       return request.post('.', { operation: 'delete' }).then((res) => {
@@ -364,7 +364,7 @@ export default new NamedPage(['problem_create', 'problem_edit'], () => {
     refreshUI(name);
   });
 
-  $('[type="submit"]').on('click', (ev) => {
+  $('#problem-edit-main-form [type="submit"]').on('click', (ev) => {
     if (!$('[name="title"]').val().toString().length) {
       Notification.error(i18n('Title is required.'));
       $('body').scrollTop();
@@ -403,6 +403,50 @@ export default new NamedPage(['problem_create', 'problem_edit'], () => {
       }
     }
     serialize();
+  });
+
+  $('#problem-zip-import-form').on('submit', async (ev) => {
+    ev.preventDefault();
+    const form = ev.currentTarget;
+    const fileInput = form.querySelector('input[type="file"][name="file"]');
+    if (!fileInput?.files?.length) {
+      Notification.error('请先选择 .zip 题目压缩包');
+      return;
+    }
+    if (!isCreate) {
+      const ok = await confirm('确认用该 ZIP 压缩包覆盖当前题目的题面、测试数据、评测配置和附件吗？原出题人、原题号及比赛引用将保持不变。');
+      if (!ok) return;
+    }
+    const $btn = $(form).find('[data-problem-zip-submit]');
+    const originalText = $btn.text();
+    $btn.prop('disabled', true).text('正在导入...');
+    try {
+      const res = await fetch(form.getAttribute('action'), {
+        method: 'POST',
+        body: new FormData(form),
+        headers: { Accept: 'application/json' },
+        credentials: 'same-origin',
+      });
+      const contentType = res.headers.get('content-type') || '';
+      const data = contentType.includes('application/json') ? await res.json().catch(() => null) : null;
+      if (!res.ok || data?.error) {
+        let errMsg = data?.error?.message || data?.message || `导入失败 (${res.status})`;
+        if (Array.isArray(data?.error?.params) && data.error.params.length) {
+          errMsg = i18n(errMsg, ...data.error.params);
+        }
+        Notification.error(errMsg);
+        return;
+      }
+      Notification.success('导入成功，正在跳转...');
+      const nextUrl = typeof data?.url === 'string' && /^\/(?!\/)/.test(data.url)
+        ? data.url
+        : window.location.href;
+      window.location.href = nextUrl;
+    } catch (err) {
+      Notification.error(err?.message || '网络错误，导入失败');
+    } finally {
+      $btn.prop('disabled', false).text(originalText);
+    }
   });
 
   if (localStorage.getItem('polyhedron-hint') === 'dismiss') return;

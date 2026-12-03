@@ -4,7 +4,7 @@
   <div class="medium-9 columns">
     <div class="section">
       <div class="section__body">
-        <form method="post">
+        <form id="problem-edit-main-form" method="post">
           <div class="row">
             <div class="medium-3 columns">
               <label>
@@ -85,6 +85,56 @@
     </div>
   </div>
   <div class="medium-3 columns">
+    <div class="section side section--problem-zip-import">
+      <div class="section__header">
+        <h1 class="section__title">
+          {% if page_name == 'problem_edit' %}ZIP 覆盖导入{% else %}ZIP 导入创建题目{% endif %}
+        </h1>
+      </div>
+      <div class="section__body">
+        {% if page_name == 'problem_edit' and pdoc.reference %}
+          <p class="problem-zip-import__hint">引用题目不支持通过 ZIP 直接覆盖，请前往原题编辑页操作。</p>
+        {% else %}
+          <p class="problem-zip-import__hint">
+            {% if page_name == 'problem_edit' %}
+              上传单题 ZIP 压缩包，直接覆盖当前题面、测试数据、评测配置与附件（保留原出题人、原题号与比赛引用）。
+            {% else %}
+              上传单题 ZIP 压缩包，自动导入题面、测试数据、评测配置（SPJ/时空限制）及附加文件并创建题目。
+            {% endif %}
+          </p>
+          <form
+            id="problem-zip-import-form"
+            method="post"
+            action="{% if page_name == 'problem_edit' %}{{ url('problem_edit_import_zip', pid=pdoc.pid|default(pdoc.docId)) }}{% else %}{{ url('problem_create_import_zip') }}{% endif %}"
+            enctype="multipart/form-data"
+          >
+            <label class="problem-zip-import__label">
+              <span>选择题目压缩包 (.zip)</span>
+              <input type="file" name="file" accept=".zip,application/zip" class="problem-zip-import__file" required>
+            </label>
+            {% if page_name == 'problem_create' %}
+              <label class="problem-zip-import__label">
+                <span>题目 ID（可留空，默认读取压缩包或自动分配）</span>
+                <input type="text" name="pid" placeholder="例如 P1000" class="textbox">
+              </label>
+              <label class="checkbox problem-zip-import__checkbox">
+                <input type="checkbox" name="hidden" value="on" class="checkbox"> 设为隐藏题目
+              </label>
+            {% endif %}
+            <button type="submit" data-problem-zip-submit class="rounded primary button expanded">
+              {% if page_name == 'problem_edit' %}上传并覆盖当前题目{% else %}上传并创建题目{% endif %}
+            </button>
+          </form>
+        {% endif %}
+        <a
+          href="{{ url('problem_import_template') }}"
+          download="HGNUOJ-题目导入模板.zip"
+          class="rounded button expanded problem-zip-import__template"
+        >
+          下载导入模板与说明 (.zip)
+        </a>
+      </div>
+    </div>
     <div class="section side visiable nojs--hide section--problem-sidebar-tags">
       <div class="section__header">
         <h1 class="section__title">{{ _('Categories') }} ({{ _('click to add') }})</h1>
