@@ -90,7 +90,7 @@ export function buildLiveData(
     const entities = contestEntities(tdoc, [...projected.values()], users, pdict);
     for (const team of entities.teams) {
         // ICPC Tools resolves relative media URLs against the API root, not the contest URL.
-        team.photo = [{ href: `contests/${cid}/images/${team.id}.png`, mime: 'image/png', width: 160, height: 160 }];
+        team.photo = [{ href: `contests/${cid}/images/${team.id}.png`, mime: 'image/png' }];
         entities.organizations.find((org) => org.id === team.organization_id).logo = team.photo;
     }
     if (before) for (const problem of entities.problems) problem.name = `Problem ${problem.label}`;

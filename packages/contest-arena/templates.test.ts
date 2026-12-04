@@ -39,6 +39,12 @@ test('desktop and mobile standings render the selected avatars before JavaScript
     assert.deepEqual(sources(false), [...logos, ...logos]);
     const print = rows.map((row) => `/print-avatars/${row.uid}`);
     assert.deepEqual(sources(true), [...print, ...print]);
+    Object.assign(rows[0], { thumbnail: '/account-avatar/7/abcd/thumb96/version' });
+    const screen = [rows[0].logo + '/thumb96/version', ...logos.slice(1)];
+    assert.deepEqual(sources(false), [...screen, ...screen]);
+    const html = env.render('arena/scoreboard.html', { arena });
+    assert(html.includes('<source media="print" srcset="/account-avatar/7/abcd">'));
+    assert.deepEqual(sources(true), [...print, ...print]);
 });
 
 test('scoreboard PDF links are visible only to the jury and preserve the selected standings', () => {

@@ -1,6 +1,6 @@
 import { createHash, randomBytes } from 'node:crypto';
 import { Context, db, Handler, Logger, NotFoundError, qqAvatarSource, schoolAvatar, StorageModel, UserModel } from 'hydrooj';
-import { MAX_UPLOADED_AVATAR_BYTES, qqAvatarMime, readAvatarBytes } from './account-avatar';
+import { listAvatarWebp, MAX_UPLOADED_AVATAR_BYTES, qqAvatarMime, readAvatarBytes } from './account-avatar';
 import { downloadImage } from './download-avatar';
 
 const day = 24 * 60 * 60 * 1000;
@@ -14,7 +14,7 @@ interface CacheEntry {
     checkAfter: Date;
     lease?: string;
     lastSuccess?: Date;
-    photo?: { source: string, path: string, digest: string, mime?: string };
+    photo?: { source: string, path: string, digest: string, mime?: string, thumb96Webp?: string };
 }
 declare module 'hydrooj' {
     interface Collections {
@@ -56,10 +56,71 @@ export async function queueOwnAvatar(account: Parameters<typeof qqAvatarSource>[
 }
 
 export async function readQqAvatar(uid: number, key: string) {
-    const entry = await entries.findOne({ _id: uid, 'photo.source': key }, { projection: { photo: 1 } });
+    const entry = await entries.findOne({ _id: uid, 'photo.source': key }, { projection: { 'photo.path': 1, 'photo.mime': 1 } });
     if (!entry?.photo) return null;
     const bytes = await readAvatarBytes(await StorageModel.get(entry.photo.path), 5000, MAX_UPLOADED_AVATAR_BYTES);
     return { bytes, mime: entry.photo.mime || 'image/png' };
+}
+
+const thumbnailUrl = (uid: number, key: string, digest: string) => `/account-avatar/${uid}/${key}/thumb96/${digest}`;
+
+export async function listAvatarUrls(accounts: Parameters<typeof qqAvatarSource>[0][]) {
+    const sources = new Map<number, string>();
+    for (const account of accounts) {
+        const source = account && qqAvatarSource(account);
+        if (source) sources.set(source.uid, source.key);
+    }
+    const urls = new Map<number, string>();
+    if (!sources.size) return urls;
+    const photos = await entries.find({ _id: { $in: [...sources.keys()] } })
+        .project({ 'photo.source': 1, 'photo.digest': 1 }).toArray();
+    for (const { _id, photo } of photos) {
+        if (photo?.digest && photo.source === sources.get(_id)) urls.set(_id, thumbnailUrl(_id, photo.source, photo.digest));
+    }
+    return urls;
+}
+
+const generating = new Map<string, Promise<Buffer>>();
+
+async function generateThumbnail(uid: number, photo: NonNullable<CacheEntry['photo']>) {
+    const bytes = await readAvatarBytes(await StorageModel.get(photo.path), 5000, MAX_UPLOADED_AVATAR_BYTES);
+    if (createHash('sha256').update(bytes).digest('hex') !== photo.digest) throw new Error('Avatar digest mismatch');
+    const thumbnail = await listAvatarWebp(bytes);
+    await entries.updateOne({ _id: uid, 'photo.source': photo.source, 'photo.digest': photo.digest, 'photo.path': photo.path },
+        { $set: { 'photo.thumb96Webp': thumbnail.toString('base64') } });
+    return thumbnail;
+}
+
+class AvatarThumbnailHandler extends Handler {
+    noCheckPermView = true;
+
+    async get() {
+        const { uid, image, digest } = this.request.params;
+        if (!/^[1-9]\d*$/.test(uid) || !Number.isSafeInteger(+uid) || !/^[a-f0-9]{24}$/.test(image)
+            || !/^[a-f0-9]{64}$/.test(digest)) throw new NotFoundError();
+        const entry = await entries.findOne({ _id: +uid, 'photo.source': image }, { projection: { photo: 1 } });
+        this.response.addHeader('X-Content-Type-Options', 'nosniff');
+        if (!entry?.photo || entry.photo.digest !== digest) {
+            this.response.addHeader('Cache-Control', 'no-store');
+            this.response.redirect = entry?.photo ? thumbnailUrl(+uid, image, entry.photo.digest) : schoolAvatar;
+            return;
+        }
+        const photo = entry.photo;
+        const etag = `"thumb96-${digest}"`;
+        const tags = String(this.request.headers['if-none-match'] || '').split(',').map((tag) => tag.trim().replace(/^W\//, ''));
+        if (tags.includes(etag) || tags.includes('*')) {
+            this.response.status = 304;
+            this.response.body = Buffer.alloc(0);
+        } else if (photo.thumb96Webp) this.response.body = Buffer.from(photo.thumb96Webp, 'base64');
+        else {
+            const url = thumbnailUrl(+uid, image, digest);
+            if (!generating.has(url)) generating.set(url, generateThumbnail(+uid, photo).finally(() => generating.delete(url)));
+            this.response.body = await generating.get(url);
+        }
+        this.response.addHeader('Cache-Control', 'public, max-age=2592000, immutable');
+        this.response.addHeader('ETag', etag);
+        this.response.type = 'image/webp';
+    }
 }
 
 async function refreshOne() {
@@ -89,7 +150,7 @@ async function refreshOne() {
         }
         const done = new Date();
         const result = await entries.updateOne(claim, {
-            $set: { pending: false, lastSuccess: done, checkAfter: new Date(+done + day), photo }, $unset: { lease: '' },
+            $set: { pending: false, lastSuccess: done, checkAfter: new Date(+done + day), ...(changed ? { photo } : {}) }, $unset: { lease: '' },
         });
         if (changed) {
             const unused = result.matchedCount ? job.photo?.path : photo.path;
@@ -122,6 +183,13 @@ class AccountAvatarHandler extends Handler {
 
 export function installQqAvatarCache(ctx: Context) {
     ctx.Route('account_qq_avatar', '/account-avatar/:uid/:image', AccountAvatarHandler);
+    ctx.Route('account_avatar_thumbnail', '/account-avatar/:uid/:image/thumb96/:digest', AvatarThumbnailHandler);
+    ctx.on('handler/after/DomainRank#get', async (handler) => {
+        const { mainRows, viewerRow } = handler.response.body;
+        const rows = viewerRow ? [...mainRows, viewerRow] : mainRows;
+        const urls = await listAvatarUrls(rows.map((row) => row.user));
+        for (const row of rows) row.avatarThumbnail = urls.get(row.uid);
+    });
     ctx.on('student/imported', queueOwnAvatar);
     const queueSessionAvatar = async (handler: Handler) => {
         // Registration installs the new user in HydroContext after the handler has been initialized.

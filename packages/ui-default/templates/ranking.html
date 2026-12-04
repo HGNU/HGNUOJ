@@ -13,7 +13,7 @@
 {% set rpInfo = udoc.rpInfo or {} %}
 <tr>
   <td class="col--rank">{{ row.rank if row.rank != null else '—' }}</td>
-  <td class="col--user">{{ user.render_inline(udoc) }}</td>
+  <td class="col--user">{{ user.render_inline(udoc, avatarSrc=row.avatarThumbnail) }}</td>
   <td class="col--rp">{{ udoc.rp|round(0) if udoc.rp != null else '—' }}</td>
   {% for key, def in model.rp %}
     {% if not def.hidden %}

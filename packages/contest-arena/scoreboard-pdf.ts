@@ -5,7 +5,7 @@ let exportsInProgress = 0;
 
 const printUrl = 'https://scoreboard.invalid/';
 
-export async function scoreboardPdf(html: string, css: Buffer, images: Map<number, { bytes: Buffer }>) {
+export async function scoreboardPdf(html: string, css: Buffer, images: Map<number, { bytes: Buffer, mime: string }>) {
     const { chromium }: typeof import('playwright-core') = require('playwright-core');
     launching ??= chromium.launch({
         chromiumSandbox: true,
@@ -29,7 +29,7 @@ export async function scoreboardPdf(html: string, css: Buffer, images: Map<numbe
                 }
                 const uid = /^\/print-avatars\/(\d+)$/.exec(path);
                 const image = uid && images.get(Number(uid[1]));
-                if (image) return route.fulfill({ contentType: 'image/png', body: image.bytes });
+                if (image) return route.fulfill({ contentType: image.mime, body: image.bytes });
                 return route.abort();
             });
             const page = await context.newPage();

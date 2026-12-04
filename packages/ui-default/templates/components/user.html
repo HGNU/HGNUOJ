@@ -1,8 +1,8 @@
-{% macro render_inline(udoc, avatar=true, badge=true, modbadge=true, levelbadge=true, classname = true, studentId = true) %}
+{% macro render_inline(udoc, avatar=true, badge=true, modbadge=true, levelbadge=true, classname = true, studentId = true, avatarSrc='') %}
 {% if udoc %}
 <span class="user-profile-link">
   {% if avatar %}
-    <img class="small user-profile-avatar v-center" loading="lazy" src="{{ avatarUrl(udoc) }}" width="20" height="20">
+    <img class="small user-profile-avatar v-center" loading="lazy" src="{{ avatarSrc or avatarUrl(udoc) }}" width="20" height="20">
   {% endif %}
   {% if classname %}
     {% if udoc.class %}
