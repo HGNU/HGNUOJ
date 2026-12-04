@@ -39,6 +39,7 @@
 .scoreboard-table .affiliation-cell,.scoreboard-table .heart-cell,.scoreboard-table .medal-cell{border-right:0;padding:0 2px}
 .affiliation-logo{display:block;margin:auto;object-fit:contain;max-height:32px;max-width:32px}
 .affiliation-logo.contestant-avatar{border-radius:50%;object-fit:cover}
+@media print{.affiliation-logo.contestant-avatar{object-fit:contain}}
 .favorite-team{width:25px;height:30px;border:0;padding:4px;background:none;color:#000;line-height:1}.favorite-team svg{stroke-width:1.7;width:15px;height:15px}.favorite-team[aria-pressed=true]{color:#dc3545}.favorite-team[aria-pressed=true] svg{fill:currentColor}
 .score-medal{display:inline-block;width:24px;height:28px;fill:currentColor;stroke:none;vertical-align:middle}.gold-medal{color:#eec710}.silver-medal{color:#aaa}.bronze-medal{color:#c08e55}
 .scoreboard-table .problem-head{padding:5px 4px}.problem-badge{display:inline-block;min-width:34px;padding:4px 7px;border:1px solid #0003;border-radius:6px;background:var(--problem-color);color:var(--problem-text);font-size:16px;line-height:1.2;text-align:center;font-weight:700}

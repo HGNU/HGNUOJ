@@ -46,6 +46,20 @@ export async function qqAvatarMime(bytes: Buffer) {
     return `image/${format}`;
 }
 
+export async function listAvatarWebp(bytes: Buffer) {
+    return sharp(bytes, { limitInputPixels: 4096 * 4096 }).rotate()
+        .resize(96, 96, { fit: 'inside', withoutEnlargement: true }).webp({ quality: 82 }).toBuffer();
+}
+
+export async function fullUploadedAvatar(bytes: Buffer) {
+    const { pipeline, format } = await openAvatar(bytes, MAX_UPLOADED_AVATAR_BYTES);
+    if (format === 'jpeg' || format === 'png') {
+        await pipeline.resize(1, 1).raw().toBuffer();
+        return { bytes, extension: format === 'jpeg' ? 'jpg' : 'png', mime: `image/${format}` };
+    }
+    return { bytes: await pipeline.rotate().png().toBuffer(), extension: 'png', mime: 'image/png' };
+}
+
 /** Official Java clients can always decode PNG, including thumbnails of WebP/GIF inputs. */
 export async function avatarPng(bytes: Buffer, maxBytes = MAX_AVATAR_BYTES, fullSize = false) {
     const { pipeline } = await openAvatar(bytes, maxBytes);

@@ -7,8 +7,14 @@ const require = createRequire(import.meta.url);
 require('@hydrooj/register');
 const sharp = require('sharp');
 const {
-    avatarPng, MAX_AVATAR_BYTES, qqAvatarMime, readAvatarBytes, uploadedAvatarPath,
+    avatarPng, listAvatarWebp, MAX_AVATAR_BYTES, qqAvatarMime, readAvatarBytes, uploadedAvatarPath,
 }: typeof import('./account-avatar') = require('./account-avatar.ts');
+
+test('list avatars fit 96 pixels and preserve the original aspect ratio', async () => {
+    const original = await sharp({ create: { width: 800, height: 400, channels: 3, background: '#65a' } }).jpeg().toBuffer();
+    const meta = await sharp(await listAvatarWebp(original)).metadata();
+    assert.deepEqual([meta.format, meta.width, meta.height], ['webp', 96, 48]);
+});
 
 test('uploaded avatars resolve only to the same account dedicated image', () => {
     assert.equal(uploadedAvatarPath('url:/file/1688/.avatar.png', 1688), 'user/1688/.avatar.png');
@@ -41,7 +47,7 @@ test('avatars reject non-raster, invalid, oversized and extreme-dimension input'
     }
 });
 
-test('QQ originals keep their dimensions for offline portraits while PDF thumbnails stay small', async () => {
+test('full-size avatar conversion preserves original dimensions and optional thumbnails stay small', async () => {
     const original = await sharp({ create: { width: 568, height: 568, channels: 3, background: '#226688' } }).webp().toBuffer();
     assert.equal(await qqAvatarMime(original), 'image/webp');
     const portrait = await sharp(await avatarPng(original, MAX_AVATAR_BYTES, true)).metadata();

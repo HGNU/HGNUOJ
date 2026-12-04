@@ -147,17 +147,24 @@ class PresentationApiHandler extends Handler {
                 }
                 const uid = Number(team.label);
                 const udoc = await UserModel.getById(this.domain._id, uid);
-                const result = await accountImage(udoc, fallback);
+                const result = await accountImage(udoc, fallback, true);
+                this.response.type = 'image/png';
+                if (result.image.mime === 'image/png') {
+                    this.response.body = result.image.bytes;
+                    return;
+                }
                 const key = feedHash(result.image.bytes);
                 let portrait = portraits.get(key);
                 if (!portrait) {
                     portrait = sharp(result.image.bytes, { limitInputPixels: 4096 * 4096 }).rotate()
-                        .resize(160, 160, { fit: 'cover', withoutEnlargement: true }).png().toBuffer()
+                        .png().toBuffer().then((bytes) => {
+                            if (bytes.length > 256 * 1024) portraits.delete(key);
+                            return bytes;
+                        })
                         .catch(() => fallback.bytes);
                     if (portraits.size >= 64) portraits.delete(portraits.keys().next().value);
                     portraits.set(key, portrait);
                 }
-                this.response.type = 'image/png';
                 this.response.body = await portrait;
                 return;
             }

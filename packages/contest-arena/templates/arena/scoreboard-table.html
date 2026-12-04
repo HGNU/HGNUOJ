@@ -4,9 +4,12 @@
 {% macro medal(row) %}{% if row.medal %}<svg class="score-medal {{ row.medal }}-medal" role="img" aria-label="{{ row.medal|capitalize }} medal"><use href="#i-medal"/></svg>{% endif %}{% endmacro %}
 {% macro heart(row) %}<button class="favorite-team" type="button" data-favorite="{{ row.uid }}" aria-label="Follow {{ row.name }}" aria-pressed="false" title="Follow this team"><svg><use href="#i-heart"/></svg></button>{% endmacro %}
 {% macro teamLogo(row, size) %}
-  {% if arena.hasLogos %}<td class="affiliation-cell">{% if row.logo %}<img class="affiliation-logo {{ 'contestant-avatar' if row.avatar }}"
-    {% if arena.printing %}src="/print-avatars/{{ row.uid }}" data-print-avatar{% else %}src="{{ row.logo }}" loading="lazy"{% if row.avatar %} data-user-avatar{% endif %}{% endif %}
-    referrerpolicy="no-referrer" alt="{{ row.name ~ ' avatar' if row.avatar else row.organization }}" width="{{ size }}" height="{{ size }}">{% endif %}</td>{% endif %}
+  {% if arena.hasLogos %}<td class="affiliation-cell">{% if row.logo %}
+    {% if row.thumbnail and not arena.printing %}<picture><source media="print" srcset="{{ row.logo }}">{% endif %}
+    <img class="affiliation-logo {{ 'contestant-avatar' if row.avatar }}"
+    {% if arena.printing %}src="/print-avatars/{{ row.uid }}" data-print-avatar{% else %}src="{{ row.thumbnail or row.logo }}" loading="lazy"{% if row.avatar %} data-user-avatar{% endif %}{% endif %}
+    referrerpolicy="no-referrer" alt="{{ row.name ~ ' avatar' if row.avatar else row.organization }}" width="{{ size }}" height="{{ size }}">
+    {% if row.thumbnail and not arena.printing %}</picture>{% endif %}{% endif %}</td>{% endif %}
 {% endmacro %}
 {% macro teamName(row) %}<button class="score-team-name" type="button" data-team-dialog title="{{ row.name }}"><span class="team-label">{{ row.name }}</span>{% if row.organization %}<span class="univ">{{ row.organization }}</span>{% endif %}</button>{% endmacro %}
 {% macro rowData(row) %}data-scoreboard-row data-team-id="{{ row.uid }}" data-team-name="{{ row.name|lower }}" data-team-label="{{ row.name }}" data-affiliation="{{ row.organization }}" data-category="{{ row.category }}"{% if row.highlightFemale %} data-female="true"{% endif %} data-members="{{ row.members|join(' / ') }}" data-rank="{{ row.rank }}" data-solved="{{ row.solved }}" data-penalty="{{ row.penalty }}"{% endmacro %}

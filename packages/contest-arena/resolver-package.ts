@@ -2,7 +2,7 @@
 import { readFileSync } from 'fs';
 import { join } from 'path';
 import { avatar, ContestModel, ProblemModel, qqAvatarSource, RecordModel, SettingModel, StorageModel, UserModel, Zip } from 'hydrooj';
-import { avatarPng, MAX_AVATAR_BYTES, MAX_UPLOADED_AVATAR_BYTES, readAvatarBytes, uploadedAvatarPath } from './account-avatar';
+import { avatarPng, fullUploadedAvatar, MAX_AVATAR_BYTES, MAX_UPLOADED_AVATAR_BYTES, readAvatarBytes, uploadedAvatarPath } from './account-avatar';
 import { icpcClientAdapter } from './client-compat';
 import { downloadImage } from './download-avatar';
 import { readQqAvatar } from './qq-avatar-cache';
@@ -36,15 +36,18 @@ export async function accountImage(udoc: any, fallback: Image, fullSize = false)
         const maxBytes = localPath ? MAX_UPLOADED_AVATAR_BYTES : MAX_AVATAR_BYTES;
         if (localPath && (!meta || !meta.size || meta.size > maxBytes)) throw new Error('Invalid uploaded avatar');
         if (!localPath && !source.startsWith('https://')) return { image: fallback, fallback: true };
-        const key = localPath ? `storage:${localPath}:${meta?.etag}:${meta?.lastModified}` : source;
+        const key = localPath ? `storage:${localPath}:${meta?.etag}:${meta?.lastModified}:${fullSize}` : source;
         const cached = imageCache.get(key);
         if (cached && cached.expires > Date.now()) return { image: cached.image, fallback: false };
         const bytes = localPath
             ? await readAvatarBytes(await StorageModel.get(localPath), 5000, maxBytes)
             : await downloadImage(source, AbortSignal.timeout(5000));
-        const image = { bytes: await avatarPng(bytes, maxBytes), extension: 'png', mime: 'image/png' };
-        if (imageCache.size >= 256) imageCache.delete(imageCache.keys().next().value);
-        imageCache.set(key, { image, expires: Date.now() + 3600000 });
+        const image = localPath && fullSize ? await fullUploadedAvatar(bytes)
+            : { bytes: await avatarPng(bytes, maxBytes), extension: 'png', mime: 'image/png' };
+        if (image.bytes.length <= MAX_AVATAR_BYTES) {
+            if (imageCache.size >= 256) imageCache.delete(imageCache.keys().next().value);
+            imageCache.set(key, { image, expires: Date.now() + 3600000 });
+        }
         return { image, fallback: false };
     } catch {
         return { image: fallback, fallback: true };

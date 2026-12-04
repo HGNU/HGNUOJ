@@ -34,7 +34,7 @@ import { installParticipantManagement } from './participants';
 import { inlinePdfDisposition, scoreboardPdfDisposition } from './pdf';
 import { contestTime, juryAnswered } from './presentation';
 import { allowedLanguageIds, problemLimits, statementPdf } from './problem';
-import { installQqAvatarCache } from './qq-avatar-cache';
+import { installQqAvatarCache, listAvatarUrls } from './qq-avatar-cache';
 import { resolverFreeze } from './resolver';
 import { accountImages, createResolverPackage } from './resolver-package';
 import { avatarImage, awardCount, badgeTextColor, medalCounts, medalFor, summarize } from './scoreboard';
@@ -357,6 +357,8 @@ export class ArenaBaseHandler extends ContestDetailBaseHandler {
             ]),
         ];
         const udict = await user.getListForRender(this.domainId, ids, false);
+        const thumbnails = view === 'scoreboard' && !realtime && !this.request.query.pdf
+            ? await listAvatarUrls(Object.values(udict)) : null;
         const balloonColors = balloonConfig(this.tdoc);
         const medals = medalCounts(this.tdoc.medals);
         const splitLangs = (value?: string) =>
@@ -467,6 +469,7 @@ export class ArenaBaseHandler extends ContestDetailBaseHandler {
                 || `Team ${row.uid}`, row.unrank),
             organization: participantClass(row.uid, row.members),
             logo: avatarImage(udict[row.uid] ? avatar(udict[row.uid], 64) : '', udict[row.uid]?.avatar?.startsWith('gravatar:')),
+            thumbnail: thumbnails?.get(row.uid),
             avatar: true,
             category: row.unrank ? 'Unofficial' : 'Participants',
             highlightFemale: isFemaleIndividual(row),
@@ -864,7 +867,7 @@ class ArenaPageHandler extends ArenaBaseHandler {
         }
         const { arena, udict } = await this.data(view, undefined, pdfScope);
         if (pdfScope) {
-            const { images } = await accountImages(arena.rows, udict);
+            const { images } = await accountImages(arena.rows, udict, true);
             const label = pdfScope === 'official' ? '正式参赛榜单' : '完整榜单';
             arena.printing = true;
             arena.highlightStarred = this.request.query.highlightStarred === '1';
