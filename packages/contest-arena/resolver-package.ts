@@ -5,7 +5,7 @@ import { avatar, ContestModel, ProblemModel, qqAvatarSource, RecordModel, Settin
 import { avatarPng, fullUploadedAvatar, MAX_AVATAR_BYTES, MAX_UPLOADED_AVATAR_BYTES, readAvatarBytes, uploadedAvatarPath } from './account-avatar';
 import { icpcClientAdapter } from './client-compat';
 import { downloadImage } from './download-avatar';
-import { readQqAvatar, readQqPrintAvatar } from './qq-avatar-cache';
+import { readQqAvatar } from './qq-avatar-cache';
 import type { ResolverScope } from './resolver';
 import { buildResolverData, isResolverParticipant, resolverTeamId, resolverWindowsBootstrap, resolverWindowsLauncher } from './resolver';
 import { avatarImage } from './scoreboard';
@@ -22,9 +22,9 @@ export async function accountImage(udoc: any, fallback: Image, fullSize = false)
     try {
         const qq = udoc && qqAvatarSource(udoc);
         if (qq) {
-            const photo = await (fullSize ? readQqAvatar(qq.uid, qq.key) : readQqPrintAvatar(qq.uid, qq.key));
+            const photo = await readQqAvatar(qq.uid, qq.key);
             if (!photo) return { image: fallback, fallback: true };
-            if (['image/jpeg', 'image/png'].includes(photo.mime)) {
+            if (fullSize && ['image/jpeg', 'image/png'].includes(photo.mime)) {
                 return { image: { ...photo, extension: photo.mime === 'image/png' ? 'png' : 'jpg' }, fallback: false };
             }
             const bytes = await avatarPng(photo.bytes, MAX_UPLOADED_AVATAR_BYTES, fullSize);

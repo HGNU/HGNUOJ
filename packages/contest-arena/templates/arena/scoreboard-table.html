@@ -5,7 +5,7 @@
 {% macro heart(row) %}<button class="favorite-team" type="button" data-favorite="{{ row.uid }}" aria-label="Follow {{ row.name }}" aria-pressed="false" title="Follow this team"><svg><use href="#i-heart"/></svg></button>{% endmacro %}
 {% macro teamLogo(row, size) %}
   {% if arena.hasLogos %}<td class="affiliation-cell">{% if row.logo %}
-    {% if row.thumbnail and not arena.printing %}<picture><source media="print" srcset="{{ row.thumbnail|replace('/thumb96/', '/print160/') }}">{% endif %}
+    {% if row.thumbnail and not arena.printing %}<picture><source media="print" srcset="{{ row.logo }}">{% endif %}
     <img class="affiliation-logo {{ 'contestant-avatar' if row.avatar }}"
     {% if arena.printing %}src="/print-avatars/{{ row.uid }}" data-print-avatar{% else %}src="{{ row.thumbnail or row.logo }}" loading="lazy"{% if row.avatar %} data-user-avatar{% endif %}{% endif %}
     referrerpolicy="no-referrer" alt="{{ row.name ~ ' avatar' if row.avatar else row.organization }}" width="{{ size }}" height="{{ size }}">

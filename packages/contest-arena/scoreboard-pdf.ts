@@ -39,12 +39,9 @@ export async function scoreboardPdf(html: string, css: Buffer, images: Map<numbe
                 await document.fonts.ready;
                 await Promise.all(Array.from(document.querySelectorAll<HTMLImageElement>('img[data-print-avatar]'), (img) => img.decode()));
             });
-            const tableWidth = await page.locator('.desktop-scoreboard').evaluate((table) => table.getBoundingClientRect().width);
-            // Fit the web table into A4 landscape with the print stylesheet's 12 mm margins.
-            const scale = Math.max(0.1, Math.min(1, (273 * 96 / 25.4 - 2) / tableWidth));
             const bandStyle = 'width:100%;margin:0 8mm;font:8px sans-serif;display:flex;align-items:center;color:#111';
             return await page.pdf({
-                format: 'A4', landscape: true, scale, preferCSSPageSize: true, printBackground: true, displayHeaderFooter: true,
+                format: 'A4', landscape: true, preferCSSPageSize: true, printBackground: true, displayHeaderFooter: true,
                 headerTemplate: `<div style="${bandStyle}"><span class="date" style="width:25%"></span>
                     <span class="title" style="width:50%;text-align:center"></span></div>`,
                 footerTemplate: `<div style="${bandStyle};justify-content:flex-end">

@@ -7,26 +7,13 @@ const require = createRequire(import.meta.url);
 require('@hydrooj/register');
 const sharp = require('sharp');
 const {
-    avatarPng, listAvatarWebp, MAX_AVATAR_BYTES, printAvatarImage, qqAvatarMime, readAvatarBytes, uploadedAvatarPath,
+    avatarPng, listAvatarWebp, MAX_AVATAR_BYTES, qqAvatarMime, readAvatarBytes, uploadedAvatarPath,
 }: typeof import('./account-avatar') = require('./account-avatar.ts');
 
 test('list avatars fit 96 pixels and preserve the original aspect ratio', async () => {
     const original = await sharp({ create: { width: 800, height: 400, channels: 3, background: '#65a' } }).jpeg().toBuffer();
     const meta = await sharp(await listAvatarWebp(original)).metadata();
     assert.deepEqual([meta.format, meta.width, meta.height], ['webp', 96, 48]);
-});
-
-test('print avatars keep the aspect ratio and transparency in compact raster images', async () => {
-    const jpeg = await sharp({ create: { width: 640, height: 480, channels: 3, background: '#26a' } }).jpeg().toBuffer();
-    const printed = await printAvatarImage(jpeg);
-    const opaque = await sharp(printed.bytes).metadata();
-    assert.equal(printed.mime, 'image/jpeg');
-    assert.deepEqual([opaque.width, opaque.height], [160, 120]);
-    const png = await sharp({ create: { width: 40, height: 60, channels: 4, background: '#26a8' } }).png().toBuffer();
-    const transparent = await printAvatarImage(png);
-    const alpha = await sharp(transparent.bytes).metadata();
-    assert.equal(transparent.mime, 'image/png');
-    assert.deepEqual([alpha.width, alpha.height, alpha.hasAlpha], [40, 60, true]);
 });
 
 test('uploaded avatars resolve only to the same account dedicated image', () => {

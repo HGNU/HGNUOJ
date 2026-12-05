@@ -1,6 +1,6 @@
 import { createHash, randomBytes } from 'node:crypto';
 import { Context, db, Handler, Logger, NotFoundError, qqAvatarSource, schoolAvatar, StorageModel, UserModel } from 'hydrooj';
-import { listAvatarWebp, MAX_UPLOADED_AVATAR_BYTES, printAvatarImage, qqAvatarMime, readAvatarBytes } from './account-avatar';
+import { listAvatarWebp, MAX_UPLOADED_AVATAR_BYTES, qqAvatarMime, readAvatarBytes } from './account-avatar';
 import { downloadImage } from './download-avatar';
 
 const day = 24 * 60 * 60 * 1000;
@@ -14,14 +14,7 @@ interface CacheEntry {
     checkAfter: Date;
     lease?: string;
     lastSuccess?: Date;
-    photo?: {
-        source: string;
-        path: string;
-        digest: string;
-        mime?: string;
-        thumb96Webp?: string;
-        print160?: { base64: string, mime: string };
-    };
+    photo?: { source: string, path: string, digest: string, mime?: string, thumb96Webp?: string };
 }
 declare module 'hydrooj' {
     interface Collections {
@@ -69,35 +62,7 @@ export async function readQqAvatar(uid: number, key: string) {
     return { bytes, mime: entry.photo.mime || 'image/png' };
 }
 
-const printing = new Map<string, Promise<{ bytes: Buffer, mime: string }>>();
-
-async function generatePrintAvatar(uid: number, photo: NonNullable<CacheEntry['photo']>) {
-    const bytes = await readAvatarBytes(await StorageModel.get(photo.path), 5000, MAX_UPLOADED_AVATAR_BYTES);
-    if (createHash('sha256').update(bytes).digest('hex') !== photo.digest) throw new Error('Avatar digest mismatch');
-    const image = await printAvatarImage(bytes);
-    await entries.updateOne({ _id: uid, 'photo.source': photo.source, 'photo.digest': photo.digest, 'photo.path': photo.path },
-        { $set: { 'photo.print160': { base64: image.bytes.toString('base64'), mime: image.mime } } });
-    return image;
-}
-
-async function printFromPhoto(uid: number, photo: NonNullable<CacheEntry['photo']>) {
-    if (photo.print160) {
-        return { bytes: Buffer.from(photo.print160.base64, 'base64'), mime: photo.print160.mime };
-    }
-    const version = `${uid}:${photo.source}:${photo.digest}`;
-    if (!printing.has(version)) {
-        printing.set(version, generatePrintAvatar(uid, photo).finally(() => printing.delete(version)));
-    }
-    return printing.get(version);
-}
-
-export async function readQqPrintAvatar(uid: number, key: string) {
-    const entry = await entries.findOne({ _id: uid, 'photo.source': key }, { projection: { photo: 1 } });
-    return entry?.photo ? printFromPhoto(uid, entry.photo) : null;
-}
-
-const thumbnailUrl = (uid: number, key: string, digest: string, size = 'thumb96') =>
-    `/account-avatar/${uid}/${key}/${size}/${digest}`;
+const thumbnailUrl = (uid: number, key: string, digest: string) => `/account-avatar/${uid}/${key}/thumb96/${digest}`;
 
 export async function listAvatarUrls(accounts: Parameters<typeof qqAvatarSource>[0][]) {
     const sources = new Map<number, string>();
@@ -130,27 +95,22 @@ class AvatarThumbnailHandler extends Handler {
     noCheckPermView = true;
 
     async get() {
-        const { uid, image, digest, size } = this.request.params;
+        const { uid, image, digest } = this.request.params;
         if (!/^[1-9]\d*$/.test(uid) || !Number.isSafeInteger(+uid) || !/^[a-f0-9]{24}$/.test(image)
-            || !/^[a-f0-9]{64}$/.test(digest) || !['thumb96', 'print160'].includes(size)) throw new NotFoundError();
+            || !/^[a-f0-9]{64}$/.test(digest)) throw new NotFoundError();
         const entry = await entries.findOne({ _id: +uid, 'photo.source': image }, { projection: { photo: 1 } });
         this.response.addHeader('X-Content-Type-Options', 'nosniff');
         if (!entry?.photo || entry.photo.digest !== digest) {
             this.response.addHeader('Cache-Control', 'no-store');
-            this.response.redirect = entry?.photo ? thumbnailUrl(+uid, image, entry.photo.digest, size) : schoolAvatar;
+            this.response.redirect = entry?.photo ? thumbnailUrl(+uid, image, entry.photo.digest) : schoolAvatar;
             return;
         }
         const photo = entry.photo;
-        const etag = `"${size}-${digest}"`;
-        this.response.type = size === 'print160' ? photo.print160?.mime || 'image/jpeg' : 'image/webp';
+        const etag = `"thumb96-${digest}"`;
         const tags = String(this.request.headers['if-none-match'] || '').split(',').map((tag) => tag.trim().replace(/^W\//, ''));
         if (tags.includes(etag) || tags.includes('*')) {
             this.response.status = 304;
             this.response.body = Buffer.alloc(0);
-        } else if (size === 'print160') {
-            const printed = await printFromPhoto(+uid, photo);
-            this.response.type = printed.mime;
-            this.response.body = printed.bytes;
         } else if (photo.thumb96Webp) this.response.body = Buffer.from(photo.thumb96Webp, 'base64');
         else {
             const url = thumbnailUrl(+uid, image, digest);
@@ -159,6 +119,7 @@ class AvatarThumbnailHandler extends Handler {
         }
         this.response.addHeader('Cache-Control', 'public, max-age=2592000, immutable');
         this.response.addHeader('ETag', etag);
+        this.response.type = 'image/webp';
     }
 }
 
@@ -222,7 +183,7 @@ class AccountAvatarHandler extends Handler {
 
 export function installQqAvatarCache(ctx: Context) {
     ctx.Route('account_qq_avatar', '/account-avatar/:uid/:image', AccountAvatarHandler);
-    ctx.Route('account_avatar_thumbnail', '/account-avatar/:uid/:image/:size/:digest', AvatarThumbnailHandler);
+    ctx.Route('account_avatar_thumbnail', '/account-avatar/:uid/:image/thumb96/:digest', AvatarThumbnailHandler);
     ctx.on('handler/after/DomainRank#get', async (handler) => {
         const { mainRows, viewerRow } = handler.response.body;
         const rows = viewerRow ? [...mainRows, viewerRow] : mainRows;
