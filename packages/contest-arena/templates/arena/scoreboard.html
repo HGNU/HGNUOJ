@@ -1,9 +1,5 @@
 {% set ownTable = false %}
-{% if arena.printBands %}
-  {% for band in arena.printBands %}<div class="scoreboard-print-band">{% set arena = band %}{% set boardRows = band.rows %}{% include "arena/scoreboard-table.html" %}</div>{% endfor %}
-{% else %}
-  {% set boardRows = arena.rows %}{% include "arena/scoreboard-table.html" %}
-{% endif %}
+{% set boardRows = arena.rows %}{% include "arena/scoreboard-table.html" %}
 <div class="scoreboard-legends" aria-label="Scoreboard legend">
   <table class="score-legend"><caption>Cell colours</caption><tbody>
     <tr><td><span class="legend-cell correct first-to-solve">Solved first</span></td></tr>

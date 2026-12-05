@@ -35,7 +35,7 @@ async function openAvatar(bytes: Buffer, maxBytes: number) {
     const meta = await pipeline.metadata();
     if (!['png', 'jpeg', 'webp', 'gif', 'heif'].includes(meta.format)
         || !meta.width || !meta.height || meta.width > 4096 || meta.height > 4096) throw new Error('Unsupported avatar image');
-    return { pipeline, format: meta.format };
+    return { pipeline, format: meta.format, hasAlpha: meta.hasAlpha };
 }
 
 /** Keep Tencent's original encoded pixels and file size for web display. */
@@ -49,6 +49,14 @@ export async function qqAvatarMime(bytes: Buffer) {
 export async function listAvatarWebp(bytes: Buffer) {
     return sharp(bytes, { limitInputPixels: 4096 * 4096 }).rotate()
         .resize(96, 96, { fit: 'inside', withoutEnlargement: true }).webp({ quality: 82 }).toBuffer();
+}
+
+export async function printAvatarImage(bytes: Buffer) {
+    const { pipeline, hasAlpha } = await openAvatar(bytes, MAX_UPLOADED_AVATAR_BYTES);
+    pipeline.rotate().resize(160, 160, { fit: 'inside', withoutEnlargement: true });
+    return hasAlpha
+        ? { bytes: await pipeline.png({ palette: true }).toBuffer(), mime: 'image/png' }
+        : { bytes: await pipeline.jpeg({ quality: 85 }).toBuffer(), mime: 'image/jpeg' };
 }
 
 export async function fullUploadedAvatar(bytes: Buffer) {
