@@ -44,7 +44,7 @@ test('desktop and mobile standings render the selected avatars before JavaScript
     const screen = [thumbnail, ...logos.slice(1)];
     assert.deepEqual(sources(false), [...screen, ...screen]);
     const html = env.render('arena/scoreboard.html', { arena });
-    assert(html.includes('<source media="print" srcset="/account-avatar/7/abcd">'));
+    assert(html.includes('<source media="print" srcset="/account-avatar/7/abcd/print160/version">'));
     assert.deepEqual(sources(true), [...print, ...print]);
 });
 

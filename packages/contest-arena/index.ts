@@ -867,19 +867,10 @@ class ArenaPageHandler extends ArenaBaseHandler {
         }
         const { arena, udict } = await this.data(view, undefined, pdfScope);
         if (pdfScope) {
-            const { images } = await accountImages(arena.rows, udict, true);
+            const { images } = await accountImages(arena.rows, udict);
             const label = pdfScope === 'official' ? '正式参赛榜单' : '完整榜单';
             arena.printing = true;
             arena.highlightStarred = this.request.query.highlightStarred === '1';
-            const maxPrintColumns = 12;
-            if (arena.problems.length > maxPrintColumns) {
-                arena.printBands = [];
-                for (let i = 0; i < arena.problems.length; i += maxPrintColumns) {
-                    const end = i + maxPrintColumns;
-                    arena.printBands.push({ ...arena, printBands: undefined, problems: arena.problems.slice(i, end),
-                        rows: arena.rows.map((row) => ({ ...row, cells: row.cells.slice(i, end) })), summary: arena.summary.slice(i, end) });
-                }
-            }
             const remaining = contestTime(arena.before ? arena.start : arena.end, arena.now).padStart(8, '0');
             arena.printClock = arena.ended ? 'Contest over' : `${arena.before ? 'Starts in ' : ''}${remaining}`;
             const html = String(await this.renderHTML('arena_page.html', { arena }));
