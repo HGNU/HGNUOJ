@@ -9,7 +9,6 @@ import java.util.Map;
 import org.objectweb.asm.ClassReader;
 import org.objectweb.asm.ClassVisitor;
 import org.objectweb.asm.ClassWriter;
-import org.objectweb.asm.FieldVisitor;
 import org.objectweb.asm.Handle;
 import org.objectweb.asm.MethodVisitor;
 import org.objectweb.asm.Opcodes;
@@ -19,14 +18,13 @@ public final class HgnuAgent {
     private static final String RANKING = "org/icpc/tools/contest/model/internal/Ranking";
     private static final String BOARD = "org/icpc/tools/presentation/contest/internal/scoreboard/AbstractScoreboardPresentation";
     private static final String AWARDS = "org/icpc/tools/presentation/contest/internal/presentations/resolver/TeamAwardPresentation";
-    private static final String RESOLVER = "org/icpc/tools/contest/model/resolver/ResolverLogic";
     private static final String HELPER = "org/hgnu/onsite/HgnuRanking";
     private static final String RANK_ARGS = "(Lorg/icpc/tools/contest/model/IContest;[Lorg/icpc/tools/contest/model/ITeam;[Lorg/icpc/tools/contest/model/IStanding;[I)V";
 
     public static void premain(String args, Instrumentation instrumentation) {
         try {
             Map<String, byte[]> adapted = new HashMap<>();
-            for (String name : new String[] { RANKING, BOARD, AWARDS, RESOLVER }) {
+            for (String name : new String[] { RANKING, BOARD, AWARDS }) {
                 try (InputStream stream = ClassLoader.getSystemResourceAsStream(name + ".class")) {
                     if (stream == null) throw new IllegalStateException("Missing ICPC Tools class: " + name);
                     adapted.put(name, adapt(name, stream.readAllBytes()));
@@ -38,7 +36,7 @@ public final class HgnuAgent {
                     return adapted.get(name);
                 }
             });
-            System.err.println("HGNUOJ onsite adapter: starred teams visible; fastest-solving award captions localized; final zero-solved teams skip reveal animations.");
+            System.err.println("HGNUOJ onsite adapter: starred teams visible; official ranks preserved; fastest-solving award captions localized.");
         } catch (Exception error) {
             throw new IllegalStateException("This ICPC Tools version is incompatible with the HGNUOJ onsite adapter. "
                 + "Use the verified ICPC Tools 2.7.1470 release or an updated HGNUOJ startup package.", error);
@@ -49,33 +47,10 @@ public final class HgnuAgent {
         ClassReader reader = new ClassReader(bytes);
         ClassWriter writer = new ClassWriter(reader, ClassWriter.COMPUTE_MAXS);
         int[] matches = { 0 };
-        int[] finalFields = { 0 };
         reader.accept(new ClassVisitor(Opcodes.ASM9, writer) {
-            @Override
-            public FieldVisitor visitField(int access, String field, String descriptor, String signature, Object value) {
-                if (name.equals(RESOLVER) && field.equals("finalContest")
-                    && descriptor.equals("Lorg/icpc/tools/contest/model/internal/Contest;")) finalFields[0]++;
-                return super.visitField(access, field, descriptor, signature, value);
-            }
             @Override
             public MethodVisitor visitMethod(int access, String method, String descriptor, String signature, String[] exceptions) {
                 MethodVisitor delegate = super.visitMethod(access, method, descriptor, signature, exceptions);
-                if (name.equals(RESOLVER) && method.equals("resolveFrom") && descriptor.equals("(Z)Ljava/util/List;")) {
-                    return new MethodVisitor(Opcodes.ASM9, delegate) {
-                        @Override
-                        public void visitInsn(int opcode) {
-                            if (opcode == Opcodes.ARETURN) {
-                                super.visitVarInsn(Opcodes.ALOAD, 0);
-                                super.visitFieldInsn(Opcodes.GETFIELD, RESOLVER, "finalContest",
-                                    "Lorg/icpc/tools/contest/model/internal/Contest;");
-                                super.visitMethodInsn(Opcodes.INVOKESTATIC, "org/hgnu/onsite/HgnuResolver", "skipZeroSolved",
-                                    "(Ljava/util/List;Lorg/icpc/tools/contest/model/IContest;)Ljava/util/List;", false);
-                                matches[0]++;
-                            }
-                            super.visitInsn(opcode);
-                        }
-                    };
-                }
                 if (name.equals(AWARDS) && method.equals("mergeAwards") && descriptor.equals("()V")) {
                     return new MethodVisitor(Opcodes.ASM9, delegate) {
                         @Override
@@ -128,7 +103,6 @@ public final class HgnuAgent {
         int expected = name.equals(AWARDS) ? 6 : 1;
         if (matches[0] != expected) throw new IllegalStateException("Unexpected ICPC Tools bytecode: " + name
             + " (found " + matches[0] + ", expected " + expected + ")");
-        if (name.equals(RESOLVER) && finalFields[0] != 1) throw new IllegalStateException("Missing final contest field in " + name);
         return writer.toByteArray();
     }
 }

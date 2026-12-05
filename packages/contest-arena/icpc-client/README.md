@@ -16,12 +16,6 @@ Both archives assign medals and fastest-solving awards to official teams. The of
 award renderer merges multiple first-to-solve awards and rewrites their citations;
 the adapter keeps that merge and supplies the Chinese title `最快解题奖`.
 
-Resolver skips the reveal focus, pauses and animation delays of teams whose final
-solved count is zero. Teams solving their first problem after the freeze still
-receive their normal reveal sequence. Every team and judgement remains in the
-archive and final scoreboard; replaying or rewinding retains the same results.
-This behavior applies to both official and full archives.
-
 The original tool jars are not modified. The agent verifies its bytecode
 integration points before startup and stops with a compatibility message if
 the tool has changed. It is verified with ICPC Tools 2.7.1470 and Java 17.
@@ -38,7 +32,3 @@ includes this adapter's Java sources in the jar. It uses fixed zip timestamps
 for reproducible output. End users only need a compatible JRE, not a JDK.
 
 The Contest API's scoreboard endpoint and live event feed cover the same teams.
-
-`test/ZeroSolvedProbe.java` exercises the actual Resolver sequence with the agent.
-Use an exported fixture with final zero-solved teams and teams first solving after
-the freeze; also run an all-zero fixture to verify the opening/final controls.

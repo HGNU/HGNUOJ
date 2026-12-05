@@ -15,8 +15,6 @@ test('Resolver loads the award adapter and Presentation Client uses its native r
     assert.equal(compiled.readUInt32BE(0), 0xCAFEBABE);
     assert.equal(compiled.readUInt16BE(6), 61);
     assert.match(zip.readAsText('src/org/hgnu/onsite/HgnuAwards.java'), /最快解题奖/);
-    assert(zip.getEntry('org/hgnu/onsite/HgnuResolver.class'));
-    assert.match(zip.readAsText('src/org/hgnu/onsite/HgnuAgent.java'), /skipZeroSolved/);
     assert(zip.getEntry('ASM-LICENSE.txt'));
     const resolver = readFileSync(new URL('./launcher/start-resolver.ps1', import.meta.url), 'utf8');
     const presentation = readFileSync(new URL('./launcher/start-presentation.ps1', import.meta.url), 'utf8');
