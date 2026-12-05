@@ -17,6 +17,10 @@
     const search = document.getElementById('team-filter');
     const affiliation = document.getElementById('affiliation-filter');
     const category = document.getElementById('category-filter');
+    const exportMenu = document.querySelector('.scoreboard-export');
+    exportMenu?.addEventListener('click', (event) => {
+        if (event.target.closest('.scoreboard-export-menu a')) exportMenu.open = false;
+    });
     const scope = document.querySelector('[data-scoreboard-preferences]')?.dataset.scoreboardPreferences;
     const autoRefresh = document.querySelector('[data-auto-refresh]');
     const highlight = document.querySelector('[data-highlight-starred]');
