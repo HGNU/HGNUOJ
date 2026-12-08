@@ -41,10 +41,31 @@
         <span class="icon icon-award"></span> {{ _('View Contest') }}
       </a></li>
     {% endif %}
-    {% if not tsdoc.attend and not model.contest.isDone(tdoc) and not model.contest.canPreviewOnsiteProblems(tdoc, handler.user) %}
+    {% if tsdoc.attend and page_name == 'contest_detail' and tdoc.rule == 'icpc_domjudge' and tdoc.onsiteSignup %}
+      <li class="menu__item"><span class="menu__link disabled" role="status"><span class="icon icon-check"></span> 已成功报名</span></li>
+    {% elif not tsdoc.attend and not model.contest.isDone(tdoc) and not model.contest.canPreviewOnsiteProblems(tdoc, handler.user) %}
       <li class="menu__item">
     {% if tdoc.rule == 'icpc_domjudge' %}
+        {% if onsiteApplication.pending %}
+        <span class="menu__link disabled" role="status"><span class="icon icon-schedule"></span> 报名审核中</span>
+        {% elif onsiteApplication.csrf %}
+        <form action="{{ url('contest_detail', tid=tdoc.docId) }}" method="post">
+          <input type="hidden" name="operation" value="attend">
+          <input type="hidden" name="csrf" value="{{ onsiteApplication.csrf }}">
+          {% if tdoc._code %}
+          <div class="section__body"><label>{{ _('Invitation code') }}
+            <input class="textbox" type="password" name="code" required>
+          </label></div>
+          {% endif %}
+          <button class="menu__link" type="submit"><span class="icon icon-add"></span> 申请报名</button>
+        </form>
+        {% elif tdoc.onsiteSignup and handler.user.hasPriv(PRIV.PRIV_USER_PROFILE) and handler.user.hasPerm(perm.PERM_ATTEND_CONTEST) %}
+        <a class="menu__link highlight" href="{{ url('contest_detail', tid=tdoc.docId) }}"><span class="icon icon-add"></span> 现场赛报名</a>
+        {% elif tdoc.onsiteSignup and not handler.user.hasPriv(PRIV.PRIV_USER_PROFILE) %}
+        <a class="menu__link" href="javascript:showSignInDialog();">{{ _('Login to Attend Contest') }}</a>
+        {% else %}
         <span class="menu__link disabled">现场赛由管理员添加参赛者</span>
+        {% endif %}
     {% elif handler.user.hasPerm(perm.PERM_ATTEND_CONTEST) and handler.user.hasPriv(PRIV.PRIV_USER_PROFILE) %}
       {% set team_vdocs = team_vdocs|default([]) %}
       <form action="{{ url('contest_detail', tid=tdoc.docId) }}" method="POST" data-contest-attend-form{% if tdoc.allowTeam or tdoc._code %} data-contest-needs-dialog{% endif %}>

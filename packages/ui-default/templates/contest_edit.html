@@ -33,6 +33,9 @@
             {{ form.form_text({columns:3, label:'铜牌数量', type:'number', name:'bronze', value:tdoc.medals.bronze|default(0), disabled:true, row:false}) }}
             {{ form.form_text({columns:3, label:'最佳女生奖数量', type:'number', name:'bestFemaleCount', value:tdoc.bestFemaleCount|default(0), disabled:true, row:false}) }}
           </div>
+          <div style="display:none" class="row contest-rule-settings contest-rule--icpc_domjudge">
+            {{ form.form_checkbox({columns:12, placeholder:'允许选手申请报名（审核后参赛）', name:'onsiteSignup', value:tdoc.onsiteSignup, disabled:true, row:false}) }}
+          </div>
           <div class="row">
             {{ form.form_text({
               columns:3,

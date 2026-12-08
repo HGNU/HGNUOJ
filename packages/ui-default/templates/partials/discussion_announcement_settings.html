@@ -1,0 +1,17 @@
+<details class="discussion-announcement-settings">
+  <summary>调整分类</summary>
+  <form method="post">
+    <input type="hidden" name="did" value="{{ ddoc._id }}">
+    <input type="hidden" name="operation" value="set_announcement">
+    <label>
+      公告分类
+      <select class="select" name="announcementCategory">
+        <option value="">未分类</option>
+        {% for entry in categories %}
+          <option value="{{ entry._id }}"{% if entry._id.toHexString() == announcementCategoryId %} selected{% endif %}>{{ entry.name }}</option>
+        {% endfor %}
+      </select>
+    </label>
+    <button type="submit" class="rounded primary button">保存</button>
+  </form>
+</details>

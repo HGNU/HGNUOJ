@@ -305,6 +305,7 @@ export interface Tdoc extends Document {
     allowTeam?: boolean;
     medals?: { gold: number, silver: number, bronze: number };
     bestFemaleCount?: number;
+    onsiteSignup?: boolean;
 
     /**
      * In hours

@@ -48,6 +48,18 @@ test('roster deduplication distinguishes starred, official and legacy rows', () 
     assert.deepEqual(rows.map((row) => row.lines), [[2], [3, 5], [4]]);
 });
 
+test('UID-based roster rows preserve distinct accounts with identical names', () => {
+    const base = { className: '软工2601', name: '同名选手' };
+    const rows = groupRosterEntries([
+        { ...base, line: 2, uid: 101 },
+        { ...base, line: 3, uid: 102 },
+        { ...base, line: 4, uid: 101, name: '更新后的显示名' },
+        { ...base, line: 5 },
+        { ...base, line: 6, uid: -101 },
+    ]);
+    assert.deepEqual(rows.map(({ uid, lines }) => [uid, lines]), [[101, [2, 4]], [102, [3]], [undefined, [5]], [-101, [6]]]);
+});
+
 test('roster gender is optional and conflicting imported values remain separate', () => {
     assert.equal(rosterGender(''), undefined);
     assert.equal(rosterGender(' 女 '), '女');

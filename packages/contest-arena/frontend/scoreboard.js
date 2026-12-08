@@ -141,9 +141,30 @@
         pinSource.closest('.scoreboard-scroll').onscroll = schedulePin;
         pinPosition();
     }
+    function updateFirstSolves(rows, official) {
+        const winners = new Map();
+        const cells = [];
+        for (const row of rows) {
+            for (const cell of (problemRow(row) || row).querySelectorAll('[data-solve-order]')) {
+                cells.push(cell);
+                if (!official || row.hidden) continue;
+                const { solveProblem, solveOrder } = cell.dataset;
+                const best = winners.get(solveProblem);
+                if (!best || Number(solveOrder) < Number(best.dataset.solveOrder)) winners.set(solveProblem, cell);
+            }
+        }
+        for (const cell of cells) {
+            const first = official ? winners.get(cell.dataset.solveProblem) === cell : cell.dataset.solveOrder === '0';
+            if (cell.classList.contains('first-to-solve') === first) continue;
+            cell.classList.toggle('first-to-solve', first);
+            const title = cell.title.replace(/^First to solve\. /, '');
+            cell.title = first ? `First to solve. ${title}` : title;
+        }
+    }
     function refreshBoard() {
         const text = (search?.value || '').trim().toLocaleLowerCase();
         const school = affiliation?.value || '';
+        const localSchool = affiliation?.selectedOptions[0]?.hasAttribute('data-local-school');
         const group = category?.value || '';
         let visible = 0;
         let total = 0;
@@ -151,13 +172,14 @@
             const rows = mainRows(table);
             const favorites = table.querySelector('[data-scoreboard-favorites]');
             favorites?.replaceChildren();
+            for (const row of rows) {
+                const matchesSchool = localSchool ? row.hasAttribute('data-local-school') : !school || row.dataset.affiliation === school;
+                row.hidden = !row.dataset.teamName.includes(text) || !matchesSchool || (!!group && row.dataset.category !== group);
+            }
+            updateFirstSolves(rows, group === 'Participants');
             let count = 0;
             let previousRank = null;
             for (const row of rows) {
-                row.hidden =
-                    !row.dataset.teamName.includes(text)
-                    || (!!school && row.dataset.affiliation !== school)
-                    || (!!group && row.dataset.category !== group);
                 const pair = problemRow(row);
                 const selected = followed.has(row.dataset.teamId);
                 if (pair) {

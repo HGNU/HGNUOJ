@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-const { avatarImage, badgeTextColor, medalCounts, medalFor, safeLogo, summarize }: typeof import('./scoreboard') =
+const { avatarImage, badgeTextColor, medalCounts, medalFor, safeLogo, scoreboardAffiliation, summarize }: typeof import('./scoreboard') =
     await import(new URL('./scoreboard.ts', import.meta.url).href);
 
 test('medal bands match the original contest, including shared ranks and zero solves', () => {
@@ -79,4 +79,19 @@ test('missing/failed avatars use the HGNU logo and Gravatar does not return its 
         'https://www.gravatar.com/avatar/1a49b5cf98405758f9f671da3f89d3a6?d=404&s=64',
     );
     assert.equal(avatarImage('', true), '/arena-assets/logo/hgnu-logo.png');
+});
+
+test('本校 includes each formal cohort and mixed teams with at least one formal class', () => {
+    for (const className of ['软工1901', '人工智能2619', '计科2909']) {
+        assert.equal(scoreboardAffiliation([className]).localSchool, true);
+    }
+    assert.deepEqual(scoreboardAffiliation(['校外', '计科2602', undefined, '计科2602']), {
+        organization: '校外 / 计科2602',
+        localSchool: true,
+    });
+    assert.deepEqual(scoreboardAffiliation([]), { organization: '未填写班级', localSchool: false });
+    assert.equal(scoreboardAffiliation(['其他', '未填写班级', null, 2601]).localSchool, false);
+    for (const className of ['软工2600', '软工2620', '软工3001', '软件工程系2601', ' 软工2601', '软工2601\n']) {
+        assert.equal(scoreboardAffiliation([className]).localSchool, false, JSON.stringify(className));
+    }
 });

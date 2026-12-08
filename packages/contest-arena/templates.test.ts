@@ -48,6 +48,28 @@ test('desktop and mobile standings render the selected avatars before JavaScript
     assert.deepEqual(sources(true), [...print, ...print]);
 });
 
+test('standings render the 本校 filter and accepted solve order for desktop and mobile', () => {
+    const env = new nunjucks.Environment(new nunjucks.FileSystemLoader(fileURLToPath(new URL('./templates/', import.meta.url))));
+    env.addFilter('json', (value) => JSON.stringify(value));
+    const problems = [{ pid: 1, label: 'A' }, { pid: 2, label: 'B' }];
+    const rows = [{ uid: 4, name: 'Mixed team', localSchool: true, organization: '软工2601 / 校外', members: [],
+        cells: [{ correct: true, first: true, solveOrder: 0, state: 'correct', time: 0, submissions: 1, pending: 0, attempts: 0 },
+            { state: 'pending', submissions: 0, pending: 1, attempts: 0 }] }];
+    const arena = { view: 'scoreboard', links: {}, problems, rows, affiliations: [rows[0].organization] };
+    const html = env.render('arena_page.html', { arena });
+    assert.match(html, /<option [^>]*data-local-school[^>]*>本校<\/option>/);
+    assert.match(html, /<option value="软工2601 \/ 校外">软工2601 \/ 校外<\/option>/);
+    assert.equal((html.match(/<tr [^>]*data-local-school/g) || []).length, 2);
+    assert.equal((html.match(/data-solve-problem="1" data-solve-order="0"/g) || []).length, 2);
+    assert.doesNotMatch(html, /data-solve-problem="2"/);
+    for (const printing of [false, true]) {
+        const board = env.render('arena/scoreboard.html', { arena: { ...arena, printing } });
+        assert.equal((board.match(/class="(?:score-box|mobile-problem) correct first-to-solve"/g) || []).length, 2);
+        assert.equal((board.match(/title="First to solve\./g) || []).length, 2);
+        if (printing) assert.doesNotMatch(board, /data-solve-order/);
+    }
+});
+
 test('scoreboard PDF links are visible only to the jury and preserve the selected standings', () => {
     const env = new nunjucks.Environment(new nunjucks.FileSystemLoader(fileURLToPath(new URL('./templates/', import.meta.url))));
     env.addFilter('json', (value) => JSON.stringify(value));
@@ -71,6 +93,20 @@ test('scoreboard PDF links are visible only to the jury and preserve the selecte
         assert.doesNotMatch(html, /高亮打星选手|data-highlight-starred/);
         assert.equal(html.includes('class="highlight-starred"'), highlightStarred);
     }
+});
+
+test('eligible public arena users can open signup from the navbar and home CTA', () => {
+    const env = new nunjucks.Environment(new nunjucks.FileSystemLoader(fileURLToPath(new URL('./templates/', import.meta.url))));
+    env.addFilter('json', (value) => JSON.stringify(value));
+    const arena = { view: 'home', publicInterface: true, links: {}, oj: '/contest/123', login: '/login', problems: [], rows: [] };
+    const signup = '/contest/123/signup';
+    const render = (settings = {}, uid = 10) => env.render('arena_page.html', { arena: { ...arena, ...settings }, handler: { user: { _id: uid } } });
+    const home = render({ signup });
+    assert.match(home, /class="nav-link" href="\/contest\/123\/signup"/);
+    assert.match(home, /class="btn btn-primary" href="\/contest\/123\/signup">现场赛报名/);
+    assert.doesNotMatch(render({ view: 'scoreboard', printing: true, signup }), /href="\/contest\/123\/signup"/);
+    assert.match(render(), /class="btn btn-primary" href="\/contest\/123">Register \/ join on HGNUOJ/);
+    assert.match(render({}, 0), /class="btn btn-primary" href="\/login">Log in to HGNUOJ/);
 });
 
 test('the Problemset heading exposes the separately selected combined PDF only when available', () => {

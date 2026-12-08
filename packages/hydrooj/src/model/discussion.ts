@@ -1,7 +1,9 @@
 import { omit } from 'lodash';
-import { Filter, ObjectId } from 'mongodb';
+import { Filter, MongoServerError, ObjectId } from 'mongodb';
 import { Context } from '../context';
-import { DiscussionNodeNotFoundError, DocumentNotFoundError } from '../error';
+import {
+    BadRequestError, CreateError as Err, DiscussionNodeNotFoundError, DocumentNotFoundError, NotFoundError,
+} from '../error';
 import {
     DiscussionHistoryDoc, DiscussionReplyDoc, DiscussionTailReplyDoc, Document,
 } from '../interface';
@@ -16,7 +18,10 @@ import problem from './problem';
 import * as training from './training';
 import { User } from './user';
 
-export interface DiscussionDoc extends Document { }
+export interface DiscussionDoc extends Document {
+    announcementOrder?: number;
+    announcementCategory?: ObjectId;
+}
 export type Field = keyof DiscussionDoc;
 
 export const PROJECTION_LIST: Field[] = [
@@ -40,6 +45,154 @@ export const typeDisplay = {
 };
 
 export const coll = db.collection('discussion.history');
+
+interface AnnouncementCategory {
+    _id: ObjectId;
+    domainId: string;
+    name: string;
+}
+
+interface AnnouncementCategorySettings {
+    _id: string;
+    defaultCategory?: string;
+    categoryOrder?: Record<string, number>;
+    categorySequence?: string[];
+    categorySequenceRevision?: ObjectId;
+    categoryAnnouncementOrders?: Record<string, { ids: ObjectId[], revision: ObjectId }>;
+    announcementIds?: ObjectId[];
+    announcementOrderRevision?: ObjectId;
+}
+
+declare module '../service/db' {
+    interface Collections {
+        'discussion.announcement.category': AnnouncementCategory;
+        'discussion.announcement.settings': AnnouncementCategorySettings;
+    }
+}
+
+const announcementCategories = db.collection('discussion.announcement.category');
+const announcementCategorySettings = db.collection('discussion.announcement.settings');
+const AnnouncementCategoryExistsError = Err(
+    'AnnouncementCategoryExistsError', BadRequestError, 'Discussion category {1} already exists.',
+);
+export const AnnouncementCategoryNotFoundError = Err(
+    'AnnouncementCategoryNotFoundError', NotFoundError, 'Discussion category {1} not found.',
+);
+
+export function getAnnouncementCategories(domainId: string) {
+    return announcementCategories.find({ domainId }).sort({ name: 1 }).toArray();
+}
+
+export function getAnnouncementCategorySettings(domainId: string) {
+    return announcementCategorySettings.findOne({ _id: domainId });
+}
+
+export async function setAnnouncementCategorySettings(
+    domainId: string, defaultCategory: string, categoryOrder: Record<string, number>,
+) {
+    await announcementCategorySettings.updateOne({ _id: domainId }, {
+        $set: { defaultCategory, categoryOrder },
+        $unset: { categorySequence: '', categorySequenceRevision: '' },
+    }, { upsert: true });
+}
+
+export async function saveAnnouncementCategory(domainId: string, name: string, id?: ObjectId) {
+    try {
+        if (!id) await announcementCategories.insertOne({ _id: new ObjectId(), domainId, name });
+        else {
+            const result = await announcementCategories.updateOne({ domainId, _id: id }, { $set: { name } });
+            if (!result.matchedCount) throw new AnnouncementCategoryNotFoundError(domainId, id);
+        }
+    } catch (error) {
+        if (error instanceof MongoServerError && error.code === 11000) throw new AnnouncementCategoryExistsError(domainId, name);
+        throw error;
+    }
+}
+
+export async function deleteAnnouncementCategory(domainId: string, id: ObjectId) {
+    // Assignments to deleted categories are treated as uncategorized, including concurrent saves.
+    const result = await announcementCategories.deleteOne({ domainId, _id: id });
+    if (!result.deletedCount) throw new AnnouncementCategoryNotFoundError(domainId, id);
+}
+
+const announcementSort = { pin: -1, announcementOrder: -1, docId: -1 } as const;
+const announcementProjection = buildProjection([...PROJECTION_LIST, 'announcementOrder', 'announcementCategory']);
+
+export function getAnnouncementList(domainId: string, query: Filter<DiscussionDoc>) {
+    return document.getMulti(domainId, document.TYPE_DISCUSSION, query)
+        .sort(announcementSort)
+        .project<DiscussionDoc>(announcementProjection);
+}
+
+function manuallyOrderedAnnouncements(domainId: string, query: Filter<DiscussionDoc>, ids: ObjectId[]) {
+    return document.coll.aggregate<DiscussionDoc>([
+        { $match: { ...query, domainId, docType: document.TYPE_DISCUSSION } },
+        { $project: announcementProjection },
+        // Newly published announcements have index -1 and use the original sort before the saved sequence.
+        { $addFields: { manualPosition: { $indexOfArray: [{ $literal: ids }, '$docId'] } } },
+        { $sort: { manualPosition: 1, ...announcementSort } },
+        { $unset: 'manualPosition' },
+    ]);
+}
+
+export async function paginateOrderedAnnouncements(
+    domainId: string, query: Filter<DiscussionDoc>, ids: ObjectId[], page: number, pageSize: number,
+): Promise<[DiscussionDoc[], number]> {
+    const [rows, total] = await Promise.all([
+        manuallyOrderedAnnouncements(domainId, query, ids).skip((page - 1) * pageSize).limit(pageSize).toArray(),
+        document.coll.countDocuments({ ...query, domainId, docType: document.TYPE_DISCUSSION }),
+    ]);
+    return [rows, Math.ceil(total / pageSize)];
+}
+
+export function getAnnouncementOrderRows(domainId: string, query: Filter<DiscussionDoc>, ids?: ObjectId[]) {
+    return (ids?.length ? manuallyOrderedAnnouncements(domainId, query, ids) : getAnnouncementList(domainId, query)).toArray();
+}
+
+async function saveOrdering(domainId: string, field: string, revision: ObjectId | null, update: Record<string, unknown>) {
+    try {
+        const result = await announcementCategorySettings.updateOne(
+            { _id: domainId, [field]: revision },
+            { $set: { ...update, [field]: new ObjectId() } },
+            { upsert: !revision },
+        );
+        return !!(result.matchedCount || result.upsertedCount);
+    } catch (error) {
+        if (error instanceof MongoServerError && error.code === 11000) return false;
+        throw error;
+    }
+}
+
+export function scopedAnnouncementOrder(settings: AnnouncementCategorySettings | null, category: string) {
+    return category === 'all'
+        ? { ids: settings?.announcementIds, revision: settings?.announcementOrderRevision }
+        : settings?.categoryAnnouncementOrders?.[category];
+}
+
+export function saveAnnouncementOrder(domainId: string, category: string, ids: ObjectId[], revision: ObjectId | null) {
+    if (category === 'all') return saveOrdering(domainId, 'announcementOrderRevision', revision, { announcementIds: ids });
+    const path = `categoryAnnouncementOrders.${category}`;
+    return saveOrdering(domainId, `${path}.revision`, revision, { [`${path}.ids`]: ids });
+}
+
+export function saveAnnouncementCategorySequence(domainId: string, defaultCategory: string, sequence: string[], revision: ObjectId | null) {
+    return saveOrdering(domainId, 'categorySequenceRevision', revision, { defaultCategory, categorySequence: sequence });
+}
+
+export async function setAnnouncement(
+    domainId: string, did: ObjectId, query: Filter<DiscussionDoc>, order: number, category?: ObjectId,
+) {
+    if (category && !await announcementCategories.findOne({ domainId, _id: category })) {
+        throw new AnnouncementCategoryNotFoundError(domainId, category);
+    }
+    return document.coll.updateOne(
+        { ...query, domainId, docType: document.TYPE_DISCUSSION, docId: did },
+        {
+            $set: { ...order ? { announcementOrder: order } : {}, ...category ? { announcementCategory: category } : {} },
+            $unset: { ...order === 0 ? { announcementOrder: '' } : {}, ...category ? {} : { announcementCategory: '' } },
+        },
+    );
+}
 
 export async function add(
     domainId: string, parentType: number, parentId: ObjectId | number | string,
@@ -330,7 +483,11 @@ export function checkVNodeVisibility(type: number, vnode: any, user: User) {
     return true;
 }
 
-export function apply(ctx: Context) {
+export async function apply(ctx: Context) {
+    ctx.on('domain/delete', (domainId) => Promise.all([
+        announcementCategories.deleteMany({ domainId }),
+        announcementCategorySettings.deleteOne({ _id: domainId }),
+    ]));
     ctx.on('problem/delete', async (domainId, docId) => {
         const dids = await document.getMulti(
             domainId, document.TYPE_DISCUSSION,
@@ -353,6 +510,15 @@ export function apply(ctx: Context) {
         ).project({ docId: 1 }).map((ddoc) => ddoc.docId).toArray();
         return await document.coll.updateMany({ _id: { $in: dids } }, { $set: { hidden: result.hidden } });
     });
+    await Promise.all([
+        ctx.db.ensureIndexes(announcementCategories, {
+            key: { domainId: 1, name: 1 }, name: 'domainName', unique: true,
+        }),
+        ctx.db.ensureIndexes(document.coll, {
+            key: { docType: 1, domainId: 1, hidden: 1, pin: -1, announcementOrder: -1, docId: -1 },
+            name: 'announcementSort', partialFilterExpression: { docType: document.TYPE_DISCUSSION },
+        }),
+    ]);
 }
 
 global.Hydro.model.discussion = {
@@ -370,6 +536,19 @@ global.Hydro.model.discussion = {
     del,
     count,
     getMulti,
+    AnnouncementCategoryNotFoundError,
+    getAnnouncementCategories,
+    getAnnouncementCategorySettings,
+    setAnnouncementCategorySettings,
+    saveAnnouncementCategory,
+    deleteAnnouncementCategory,
+    getAnnouncementList,
+    paginateOrderedAnnouncements,
+    getAnnouncementOrderRows,
+    scopedAnnouncementOrder,
+    saveAnnouncementOrder,
+    saveAnnouncementCategorySequence,
+    setAnnouncement,
     addReply,
     getReply,
     editReply,

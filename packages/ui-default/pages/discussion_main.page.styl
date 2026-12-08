@@ -36,3 +36,173 @@
 
     +below(rupture.desktop-cutoff)
       display: none
+
+.page--discussion_main
+  .discussion-announcement-category-label
+    max-width: 100%
+    overflow-wrap: anywhere
+
+  .discussion-announcement-layout
+    display: grid
+    grid-template-columns: clamp(rem(152px), 16vw, rem(208px)) minmax(0, 1fr)
+    gap: rem(20px)
+    padding: 0 rem(12px)
+
+    &::before,
+    &::after
+      display: none
+
+    +below(rupture.mobile-cutoff)
+      grid-template-columns: minmax(0, 1fr)
+      gap: rem(12px)
+
+  .discussion-announcement-sidebar,
+  .discussion-announcement-main
+    min-width: 0
+
+    +mobile()
+      > .section
+        margin-left: 0
+        margin-right: 0
+
+  .discussion-announcement-categories
+    .section__header
+      padding: rem(12px 14px 6px)
+
+    .section__title
+      font-size: rem(17px)
+
+    .menu
+      max-height: rem(256px)
+      overflow-y: auto
+
+      +below(rupture.mobile-cutoff)
+        max-height: rem(152px)
+
+    .menu__link
+      padding: rem(7px 14px)
+      font-size: rem(14px)
+      line-height: 1.4
+      overflow-wrap: anywhere
+
+  .discussion-announcement-categories__footer
+    border-top: 1px solid $table-border-color
+    padding: rem(8px 14px)
+
+  .announcement-category-default,
+  .announcement-category-actions label
+    display: flex
+    flex-direction: column
+    gap: rem(6px)
+
+  .announcement-category-default
+    max-width: rem(320px)
+
+  .announcement-category-actions form
+    display: flex
+    flex-wrap: wrap
+    align-items: flex-end
+    gap: rem(8px)
+    margin-bottom: rem(10px)
+
+    label
+      flex: 0 1 rem(320px)
+      min-width: 0
+
+    .textbox, .button
+      margin-bottom: 0
+
+  .discussion-announcement-settings
+    summary
+      cursor: pointer
+
+  .discussion-announcement-settings
+    margin-top: rem(8px)
+
+    form
+      display: flex
+      align-items: flex-end
+      flex-wrap: wrap
+      gap: rem(8px)
+      margin: rem(8px 0)
+
+    label
+      flex: 1 1 rem(160px)
+      min-width: 0
+
+    .select
+      box-sizing: border-box
+      width: 100%
+      min-width: 0
+
+    .textbox, .select, .button
+      margin-bottom: 0
+
+  .announcement-order
+    list-style: none
+    margin: rem(12px 0 0)
+    padding: 0
+
+  .announcement-order__item
+    display: flex
+    align-items: center
+    gap: rem(12px)
+    padding: rem(8px 4px)
+    border-bottom: 1px solid $table-border-color
+    position: relative
+
+    &.is-dragging
+      opacity: .45
+
+    &.is-drop-before::before,
+    &.is-drop-after::after
+      content: ''
+      position: absolute
+      left: 0
+      right: 0
+      height: 2px
+      background: $primary-color
+      pointer-events: none
+
+    &.is-drop-before::before
+      top: -1px
+
+    &.is-drop-after::after
+      bottom: -1px
+
+  .announcement-order__title
+    flex: 1
+    min-width: 0
+    overflow-wrap: anywhere
+
+    small
+      display: block
+      color: $text-2-color
+
+  .announcement-order__handle,
+  .announcement-order__actions button
+    display: inline-grid
+    place-items: center
+    color: $primary-color
+    min-width: rem(32px)
+    min-height: rem(32px)
+
+    &:disabled
+      opacity: .35
+
+  .announcement-order__handle
+    cursor: grab
+    font-size: rem(22px)
+    flex: none
+
+    &:active
+      cursor: grabbing
+
+  .announcement-order__actions
+    display: flex
+    flex: none
+
+  .announcement-order__feedback
+    min-height: rem(22px)
+    margin: rem(12px 0)
+    color: $text-2-color

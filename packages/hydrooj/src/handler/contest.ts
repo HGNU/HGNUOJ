@@ -485,13 +485,14 @@ export class ContestEditHandler extends Handler {
         (count) => Types.UnsignedInt[1](count) && +count <= 10000,
         'convert',
     ])
+    @param('onsiteSignup', Types.Boolean)
     async postUpdate(
         domainId: string, tid: ObjectId, beginAtDate: string, beginAtTime: string, duration: number,
         title: string, content: string, rule: string, _pids: string, rated = false,
         _code = '', autoHide = false, assign: string[] = [], lock: number = null,
         contestDuration: number = null, maintainer: number[] = [], allowViewCode = false, allowPrint = false,
         keepScoreboardHidden = false, allowTeam = false, langs: string[] = [],
-        gold?: number, silver?: number, bronze?: number, bestFemaleCount?: number,
+        gold?: number, silver?: number, bronze?: number, bestFemaleCount?: number, onsiteSignup = false,
     ) {
         content = content?.trim() || ' ';
         if (!Object.keys(contest.RULES).includes(rule) || contest.RULES[rule].hidden) throw new ValidationError('rule');
@@ -517,7 +518,7 @@ export class ContestEditHandler extends Handler {
         if (lockAt && contestDuration) throw new ValidationError('lockAt', 'duration');
         const options = {
             assign, _code, autoHide, lockAt, maintainer, allowViewCode, allowPrint: rule !== 'icpc_domjudge' && allowPrint,
-            keepScoreboardHidden, allowTeam, langs, ...awardOptions,
+            keepScoreboardHidden, allowTeam, langs, onsiteSignup: rule === 'icpc_domjudge' && onsiteSignup, ...awardOptions,
             ...(rule === 'icpc_domjudge' && +lockAt !== +(this.tdoc?.lockAt || 0) ? { unlocked: false } : {}),
         };
         await problem.getList(domainId, pids, this.user.hasPerm(PERM.PERM_VIEW_PROBLEM_HIDDEN) || this.user._id, true);

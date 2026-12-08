@@ -55,6 +55,23 @@ export function firstSolvedBy(rows: { uid: number, detail: Record<number, Entry>
     return winners;
 }
 
+/** Expose relative solve positions for filtering without sending submission times or IDs. */
+export function scoreboardSolveOrder(rows: { detail: Record<number, Entry> }[]) {
+    const accepted = new Map<number, Entry[]>();
+    for (const { detail } of rows) {
+        for (const cell of Object.values(detail)) {
+            if (cell.status !== 1) continue;
+            if (!accepted.has(cell.pid)) accepted.set(cell.pid, []);
+            accepted.get(cell.pid).push(cell);
+        }
+    }
+    const positions = new Map<Entry, number>();
+    for (const cells of accepted.values()) {
+        for (const [index, cell] of cells.sort(compareSubmissions).entries()) positions.set(cell, index);
+    }
+    return positions;
+}
+
 export function score(tdoc: any, journal: Entry[], cutoff?: Date) {
     const details: Record<number, any> = {};
     const start = +tdoc.beginAt;

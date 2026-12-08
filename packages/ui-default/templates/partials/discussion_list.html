@@ -7,6 +7,7 @@
   <ol class="section__list discussion__list">
   {%- for ddoc in ddocs -%}
     <li class="section__list__item discussion__item{% if ddoc.highlight %} highlight{% endif %}">
+      {% set announcementCategoryId = ddoc.announcementCategory.toHexString() if ddoc.announcementCategory else '' %}
       <div class="media">
         <div class="media__left">
           <div class="discussion__replies numbox">
@@ -29,6 +30,12 @@
                 {{ vndict[ddoc.parentType][ddoc.parentId].title|default(_('(missing)')) }}
               </a>
             </li>
+            {% if page_name == 'discussion_main' and ddoc.pin %}
+              <li>置顶</li>
+            {% endif %}
+            {% if page_name == 'discussion_main' and categoryNames[announcementCategoryId] %}
+              <li class="discussion-announcement-category-label">{{ categoryNames[announcementCategoryId] }}</li>
+            {% endif %}
             <!-- <li>{{ _('{0} views').format(ddoc.views) }}</li> -->
             <li>
               {{ user.render_inline(udict[ddoc.owner], badge=true, classname=false) }}
@@ -39,12 +46,15 @@
               <li class="text-orange">({{ _('Hidden') }})</li>
             {%- endif -%}
           </ul>
+          {% if canManageAnnouncements %}
+            {% include "partials/discussion_announcement_settings.html" %}
+          {% endif %}
         </div>
       </div>
     </li>
   {%- endfor -%}
   </ol>
   {% if page != undefined and dpcount != undefined %}
-  {{ paginator.render(page, dpcount) }}
+  {{ paginator.render(page, dpcount, pageQuery|default('')) }}
   {% endif %}
 {% endif %}

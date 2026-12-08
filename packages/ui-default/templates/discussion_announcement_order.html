@@ -1,0 +1,33 @@
+{% extends "layout/basic.html" %}
+{% import "components/announcement_order.html" as announcementOrder %}
+{% block content %}
+<div class="row"><div class="columns">
+  <div class="section">
+    <div class="section__header"><h1 class="section__title">调整公告顺序 · {{ categoryName }}</h1></div>
+    <div class="section__body">
+      {% if orderRows.length %}
+      <form action="{{ url('discussion_main') }}" method="post" data-announcement-order-form>
+        <p>拖动六点手柄调整位置，完成后保存顺序。</p>
+        <input type="hidden" name="operation" value="reorder_announcements">
+        <input type="hidden" name="category" value="{{ category }}">
+        <input type="hidden" name="revision" value="{{ orderRevision }}">
+        <input type="hidden" name="order">
+        <ol class="announcement-order" data-announcement-order>
+          {% for row in orderRows %}
+          {% set categoryLabel = categoryNames[row.announcementCategory.toHexString()] if row.announcementCategory else '' %}
+          {% set caption = ('置顶 · ' + categoryLabel if categoryLabel else '置顶') if row.pin else categoryLabel %}
+          {{ announcementOrder.item(row.docId, row.title, caption, loop.first, loop.last) }}
+          {% endfor %}
+        </ol>
+        <p class="announcement-order__feedback" data-announcement-order-feedback role="status"></p>
+        <button type="submit" class="primary rounded button" disabled>保存顺序</button>
+        <a class="rounded button" href="{{ url('discussion_main', query={ category: category }) }}">返回公告</a>
+      </form>
+      {% else %}
+      <p>暂无可排序的公告。</p>
+      <a class="rounded button" href="{{ url('discussion_main', query={ category: category }) }}">返回公告</a>
+      {% endif %}
+    </div>
+  </div>
+</div></div>
+{% endblock %}

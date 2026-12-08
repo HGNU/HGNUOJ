@@ -2,7 +2,7 @@ import { isSafeInteger } from 'lodash';
 import { ObjectId } from 'mongodb';
 import {
     DiscussionLockedError, DiscussionNodeNotFoundError, DiscussionNotFoundError, DocumentNotFoundError,
-    PermissionError,
+    PermissionError, ValidationError,
 } from '../error';
 import { DiscussionDoc, DiscussionReplyDoc, DiscussionTailReplyDoc } from '../interface';
 import { PERM, PRIV } from '../model/builtin';
@@ -11,7 +11,7 @@ import * as document from '../model/document';
 import message from '../model/message';
 import * as oplog from '../model/oplog';
 import user from '../model/user';
-import { Handler, param, Types } from '../service/server';
+import { Handler, param, post, query, Types } from '../service/server';
 
 export const typeMapper = {
     problem: document.TYPE_PROBLEM,
@@ -66,27 +66,219 @@ class DiscussionHandler extends Handler {
     }
 }
 
+const announcementParentTypes: number[] = [...new Set(Object.values(typeMapper))];
+const publicAnnouncements = { parentType: { $in: announcementParentTypes }, hidden: false };
+const announcementPageSize = 5;
+const categoryNameType = [
+    (value: string) => value.trim(),
+    (value: unknown) => typeof value === 'string' && /^[^\r\n]{1,64}$/.test(value.trim()),
+] as const;
+
+const announcementCategoryType = [
+    (value: string) => value.toLowerCase(),
+    (value: unknown) => typeof value === 'string'
+        && (value === 'all' || value === 'uncategorized' || ObjectId.isValid(value)),
+] as const;
+
+function announcementCategoryFilter(category: string, categories: { _id: ObjectId }[]) {
+    if (category === 'all') return {};
+    if (category === 'uncategorized') return { announcementCategory: { $nin: categories.map(({ _id }) => _id) } };
+    return { announcementCategory: new ObjectId(category) };
+}
+
 class DiscussionMainHandler extends Handler {
     @param('page', Types.PositiveInt, true)
     @param('all', Types.Boolean)
-    async get(domainId: string, page = 1, all = false) {
-        // Limit to known types
-        const parentType = { $in: Object.keys(typeMapper).map((i) => typeMapper[i]) };
+    @query('category', announcementCategoryType, true)
+    @query('sort', Types.Boolean)
+    @query('manageCategories', Types.Boolean)
+    async get(domainId: string, page = 1, all = false, requestedCategory?: string, sort = false, manageCategories = false) {
+        if (sort || manageCategories) {
+            this.checkAnnouncementManagement();
+            this.response.addHeader('Cache-Control', 'private, no-store');
+        }
         all &&= this.user.hasPerm(PERM.PERM_MOD_BADGE);
-        const [ddocs, dpcount] = await this.paginate(
-            discussion.getMulti(domainId, { parentType, ...all ? {} : { hidden: false } }).hint('discussionSort'),
-            page,
-            'discussion',
-        );
-        const udict = await user.getList(domainId, ddocs.map((ddoc) => ddoc.owner));
-        const [vndict, vnodes] = await Promise.all([
+        const [categories, settings] = await Promise.all([
+            discussion.getAnnouncementCategories(domainId),
+            discussion.getAnnouncementCategorySettings(domainId),
+        ]);
+        const categoryNames = Object.fromEntries(categories.map(({ _id, name }) => [_id.toHexString(), name]));
+        const categoryLinks = [
+            { id: 'all', name: '全部公告', order: 10 },
+            ...categories.map(({ _id, name }) => ({ id: _id.toHexString(), name, order: 20 })),
+            { id: 'uncategorized', name: '未分类', order: 30 },
+        ].map((link) => ({ ...link, order: settings?.categoryOrder?.[link.id] ?? link.order }));
+        const positions = new Map(settings?.categorySequence?.map((id, i) => [id, i]));
+        categoryLinks.sort((a, b) => positions.size
+            ? (positions.get(a.id) ?? positions.size) - (positions.get(b.id) ?? positions.size)
+            : a.order - b.order);
+        const validCategory = (id: string) => categoryLinks.some((link) => link.id === id);
+        // Deleted defaults and stale bookmarks both fall back to all announcements.
+        const defaultCategory = validCategory(settings?.defaultCategory) ? settings.defaultCategory : 'all';
+        const selected = requestedCategory ?? (sort ? 'all' : defaultCategory);
+        const category = validCategory(selected) ? selected : 'all';
+        const categoryName = categoryLinks.find((link) => link.id === category).name;
+        if (manageCategories) {
+            this.response.template = 'discussion_announcement_category_manage.html';
+            this.response.body = {
+                page_name: 'discussion_main', category, categories, categoryLinks, defaultCategory,
+                categorySequenceRevision: settings?.categorySequenceRevision?.toHexString() || '',
+            };
+            return;
+        }
+        const categoryFilter = announcementCategoryFilter(category, categories);
+        const scopeOrder = discussion.scopedAnnouncementOrder(settings, category);
+        const order = scopeOrder?.ids ?? settings?.announcementIds;
+        if (sort) {
+            const { orderRows } = await this.getOrderRows(domainId, categoryFilter, order);
+            this.response.template = 'discussion_announcement_order.html';
+            this.response.body = {
+                page_name: 'discussion_main', orderRows, category, categoryName, categoryNames,
+                orderRevision: scopeOrder?.revision?.toHexString() || '',
+            };
+            return;
+        }
+        const filter = { parentType: publicAnnouncements.parentType, ...all ? {} : { hidden: false }, ...categoryFilter };
+        const [ddocs, dpcount] = order?.length
+            ? await discussion.paginateOrderedAnnouncements(domainId, filter, order, page, announcementPageSize)
+            : await this.paginate(discussion.getAnnouncementList(domainId, filter), page, announcementPageSize);
+        const [udict, vndict, vnodes] = await Promise.all([
+            user.getList(domainId, ddocs.map((ddoc) => ddoc.owner)),
             discussion.getListVnodes(domainId, ddocs, this.user.hasPerm(PERM.PERM_VIEW_PROBLEM_HIDDEN), this.user.group),
             discussion.getNodes(domainId),
         ]);
+        const pageQuery = new URLSearchParams({ category, ...all ? { all: '1' } : {} }).toString();
+        const canManageAnnouncements = this.user.hasPriv(PRIV.PRIV_USER_PROFILE) && this.user.hasPerm(PERM.PERM_EDIT_DISCUSSION);
         this.response.template = 'discussion_main_or_node.html';
         this.response.body = {
             ddocs, dpcount, udict, page, page_name: 'discussion_main', vndict, vnode: {}, vnodes,
+            categories, categoryNames, categoryLinks, defaultCategory, category, all, pageQuery, canManageAnnouncements,
         };
+    }
+
+    private async getOrderRows(domainId: string, categoryFilter: ReturnType<typeof announcementCategoryFilter>, ids?: ObjectId[]) {
+        const allRows = await discussion.getAnnouncementOrderRows(domainId, { ...publicAnnouncements, ...categoryFilter }, ids);
+        const parents = new Map<string, Promise<boolean>>();
+        const available = await Promise.all(allRows.map((row) => {
+            const parentId = String(row.parentId);
+            const key = `${row.parentType}:${parentId}`;
+            if (!parents.has(key)) {
+                parents.set(key, discussion.getVnode(domainId, row.parentType, parentId, this.user._id)
+                    .then((vnode) => discussion.checkVNodeVisibility(row.parentType, vnode, this.user))
+                    .catch((error) => {
+                        if (error.code !== 404) throw error;
+                        return false;
+                    }));
+            }
+            return parents.get(key);
+        }));
+        return { allRows, orderRows: allRows.filter((_, index) => available[index]) };
+    }
+
+    private checkAnnouncementManagement() {
+        this.checkPriv(PRIV.PRIV_USER_PROFILE);
+        this.checkPerm(PERM.PERM_EDIT_DISCUSSION);
+    }
+
+    async post() {
+        this.checkAnnouncementManagement();
+    }
+
+    async after() {
+        if (this.request.method === 'post') this.response.redirect ||= this.request.referer || this.url('discussion_main');
+    }
+
+    @post('categoryName', categoryNameType)
+    async postAddCategory(domainId: string, name: string) {
+        await discussion.saveAnnouncementCategory(domainId, name);
+    }
+
+    @post('categoryId', Types.ObjectId)
+    @post('categoryName', categoryNameType)
+    async postRenameCategory(domainId: string, id: ObjectId, name: string) {
+        await discussion.saveAnnouncementCategory(domainId, name, id);
+    }
+
+    @post('categoryId', Types.ObjectId)
+    async postDeleteCategory(domainId: string, id: ObjectId) {
+        await discussion.deleteAnnouncementCategory(domainId, id);
+    }
+
+    @post('defaultCategory', announcementCategoryType)
+    @post('categoryOrder', Types.Any, (value) => typeof value === 'object' && value !== null && !Array.isArray(value))
+    async postSetCategorySettings(domainId: string, defaultCategory: string, submittedOrder: Record<string, unknown>) {
+        const categories = await discussion.getAnnouncementCategories(domainId);
+        const validIds = new Set(['all', 'uncategorized', ...categories.map(({ _id }) => _id.toHexString())]);
+        if (!validIds.has(defaultCategory)) throw new ValidationError('defaultCategory');
+        const categoryOrder = Object.fromEntries(Object.entries(submittedOrder).map(([id, order]) => {
+            if (!validIds.has(id) || (typeof order !== 'string' && typeof order !== 'number') || !Types.UnsignedInt[1](order)) {
+                throw new ValidationError('categoryOrder');
+            }
+            return [id, +order];
+        }));
+        await discussion.setAnnouncementCategorySettings(domainId, defaultCategory, categoryOrder);
+    }
+
+    @post('order', Types.String)
+    @post('defaultCategory', announcementCategoryType)
+    @post('revision', Types.ObjectId, true)
+    @post('category', announcementCategoryType, true)
+    async postReorderCategories(domainId: string, order: string, defaultCategory: string, revision?: ObjectId, category = 'all') {
+        const categories = await discussion.getAnnouncementCategories(domainId);
+        const validIds = new Set(['all', 'uncategorized', ...categories.map(({ _id }) => _id.toHexString())]);
+        const sequence = order.split(',');
+        if (!validIds.has(defaultCategory) || sequence.length !== validIds.size
+            || new Set(sequence).size !== sequence.length || sequence.some((id) => !validIds.has(id))) {
+            throw new ValidationError('分类列表已变化，请刷新后重试');
+        }
+        if (!await discussion.saveAnnouncementCategorySequence(domainId, defaultCategory, sequence, revision ?? null)) {
+            throw new ValidationError('分类设置已变化，请刷新后重试');
+        }
+        this.response.redirect = this.url('discussion_main', { query: { category } });
+    }
+
+    @post('order', Types.String)
+    @post('revision', Types.ObjectId, true)
+    @post('category', announcementCategoryType, true)
+    async postReorderAnnouncements(domainId: string, order: string, revision?: ObjectId, category = 'all') {
+        const invalid = () => new ValidationError('公告顺序已变化，请刷新排序页后重试');
+        const ids = order.split(',');
+        if (ids.some((id) => !/^[a-f0-9]{24}$/.test(id)) || new Set(ids).size !== ids.length) {
+            throw new ValidationError('公告顺序无效');
+        }
+        const [settings, categories] = await Promise.all([
+            discussion.getAnnouncementCategorySettings(domainId),
+            discussion.getAnnouncementCategories(domainId),
+        ]);
+        if (category !== 'all' && category !== 'uncategorized' && !categories.some(({ _id }) => _id.equals(category))) throw invalid();
+        const scopeOrder = discussion.scopedAnnouncementOrder(settings, category);
+        if (String(revision || '') !== String(scopeOrder?.revision || '')) throw invalid();
+        const filter = announcementCategoryFilter(category, categories);
+        const { allRows, orderRows } = await this.getOrderRows(domainId, filter, scopeOrder?.ids ?? settings?.announcementIds);
+        const editable = new Set(orderRows.map(({ docId }) => String(docId)));
+        if (editable.size !== ids.length || ids.some((id) => !editable.has(id))) throw invalid();
+        const requested = ids.map((id) => new ObjectId(id));
+        let index = 0;
+        const merged = allRows.map(({ docId }) => (editable.has(String(docId)) ? requested[index++] : docId));
+        if (!await discussion.saveAnnouncementOrder(domainId, category, merged, revision ?? null)) throw invalid();
+        this.response.redirect = this.url('discussion_main', { query: { category } });
+    }
+
+    @post('did', Types.ObjectId)
+    @post('announcementOrder', Types.UnsignedInt, true, (value) => typeof value === 'string' || typeof value === 'number')
+    @post('announcementCategory', Types.ObjectId, true)
+    @query('all', Types.Boolean)
+    async postSetAnnouncement(domainId: string, did: ObjectId, order: number, category: ObjectId, all: boolean) {
+        const ddoc = await discussion.get(domainId, did);
+        const canViewHidden = all && this.user.hasPerm(PERM.PERM_MOD_BADGE);
+        if (!ddoc || !announcementParentTypes.includes(ddoc.parentType)
+            || (!canViewHidden && ddoc.hidden !== false)) throw new DiscussionNotFoundError(domainId, did);
+        const vnode = await discussion.getVnode(domainId, ddoc.parentType, ddoc.parentId.toString(), this.user._id);
+        if (!discussion.checkVNodeVisibility(ddoc.parentType, vnode, this.user)) throw new DiscussionNotFoundError(domainId, did);
+        const result = await discussion.setAnnouncement(domainId, did, {
+            parentType: ddoc.parentType, parentId: ddoc.parentId, ...canViewHidden ? {} : { hidden: false },
+        }, order, category);
+        if (!result.matchedCount) throw new DiscussionNotFoundError(domainId, did);
     }
 }
 

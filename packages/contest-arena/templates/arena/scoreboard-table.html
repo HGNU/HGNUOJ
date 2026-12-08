@@ -12,11 +12,12 @@
     {% if row.thumbnail and not arena.printing %}</picture>{% endif %}{% endif %}</td>{% endif %}
 {% endmacro %}
 {% macro teamName(row) %}<button class="score-team-name" type="button" data-team-dialog title="{{ row.name }}"><span class="team-label">{{ row.name }}</span>{% if row.organization %}<span class="univ">{{ row.organization }}</span>{% endif %}</button>{% endmacro %}
-{% macro rowData(row) %}data-scoreboard-row data-team-id="{{ row.uid }}" data-team-name="{{ row.name|lower }}" data-team-label="{{ row.name }}" data-affiliation="{{ row.organization }}" data-category="{{ row.category }}"{% if row.highlightFemale %} data-female="true"{% endif %} data-members="{{ row.members|join(' / ') }}" data-rank="{{ row.rank }}" data-solved="{{ row.solved }}" data-penalty="{{ row.penalty }}"{% endmacro %}
-{% macro cellContent(cell) %}
+{% macro rowData(row) %}data-scoreboard-row data-team-id="{{ row.uid }}" data-team-name="{{ row.name|lower }}" data-team-label="{{ row.name }}" data-affiliation="{{ row.organization }}"{% if row.localSchool %} data-local-school{% endif %} data-category="{{ row.category }}"{% if row.highlightFemale %} data-female="true"{% endif %} data-members="{{ row.members|join(' / ') }}" data-rank="{{ row.rank }}" data-solved="{{ row.solved }}" data-penalty="{{ row.penalty }}"{% endmacro %}
+{% macro solveData(cell, problem) %}{% if not ownTable and not arena.printing and cell.solveOrder != null %} data-solve-problem="{{ problem.pid }}" data-solve-order="{{ cell.solveOrder }}"{% endif %}{% endmacro %}
+{% macro cellContent(cell, problem) %}
   {% if cell.submissions or cell.pending %}
   {% if cell.url and not arena.printing %}<a class="score-cell-link" href="{{ cell.url }}" data-arena-modal="submission">{% else %}<span class="score-cell-link">{% endif %}
-    <span class="score-box {{ cell.state }} {{ 'first-to-solve' if cell.first }}" title="{% if cell.first %}First to solve. {% endif %}{% if cell.correct %}Solved after {{ cell.time }} minutes. {% endif %}{{ cell.submissions }} judged, {{ cell.pending }} pending; {{ cell.attempts }} rejected before solving.">
+    <span class="score-box {{ cell.state }} {{ 'first-to-solve' if cell.first }}"{{ solveData(cell, problem) }} title="{% if cell.first %}First to solve. {% endif %}{% if cell.correct %}Solved after {{ cell.time }} minutes. {% endif %}{{ cell.submissions }} judged, {{ cell.pending }} pending; {{ cell.attempts }} rejected before solving.">
       <span class="cell-time">{% if cell.correct %}{{ cell.time }}{% else %}&nbsp;{% endif %}</span>
       <span class="cell-attempts">{{ cell.submissions }}{% if cell.pending %} + {{ cell.pending }} tries{% else %} {{ 'try' if cell.submissions == 1 else 'tries' }}{% endif %}</span>
     </span>
@@ -41,7 +42,7 @@
     {{ teamLogo(row, 32) }}
     {% if withHearts %}<td class="heart-cell">{{ heart(row) }}</td>{% endif %}
     <td class="teamname">{{ teamName(row) }}</td><td class="solved">{{ row.solved }}</td><td class="penalty">{{ row.penalty }}</td>
-    {% for cell in row.cells %}<td class="score-cell" data-problem-label="{{ arena.problems[loop.index0].label }}">{{ cellContent(cell) }}</td>{% endfor %}
+    {% for cell in row.cells %}<td class="score-cell" data-problem-label="{{ arena.problems[loop.index0].label }}">{{ cellContent(cell, arena.problems[loop.index0]) }}</td>{% endfor %}
   </tr>{% else %}<tr><td colspan="{{ leadColumns + 2 + arena.problems.length }}" class="nodata">No teams on the scoreboard.</td></tr>{% endfor %}
   {% if not ownTable %}<tr class="score-no-matches" hidden><td colspan="{{ leadColumns + 2 + arena.problems.length }}" class="nodata">No teams match the selected filters.</td></tr>{% endif %}
   </tbody>
@@ -68,7 +69,7 @@
       <td class="teamname">{{ teamName(row) }}</td><td class="solved" rowspan="2">{{ row.solved }}<small>{{ row.penalty }}</small></td>
     </tr>
     <tr class="mobile-problems-row {{ 'own-team' if row.mine }}" data-team-problems="{{ row.uid }}"><td colspan="{{ teamColumns }}"><div class="mobile-problem-badges">
-      {% for cell in row.cells %}{% set p = arena.problems[loop.index0] %}{% if p.url and not arena.printing %}<a href="{{ p.url }}"{% if p.pdf %} target="_blank" rel="noopener"{% endif %} class="mobile-problem-link" aria-label="Problem {{ p.label }} — {{ p.title }}">{% endif %}<span class="mobile-problem {{ cell.state }} {{ 'first-to-solve' if cell.first }}" title="{{ p.label }} — {% if cell.correct %}{{ cell.time }} minutes; {% endif %}{{ cell.submissions }}{% if cell.pending %} + {{ cell.pending }}{% endif %} submissions"><b>{{ p.label }}</b>{% if cell.correct %}<small>{{ cell.time }}</small>{% elif cell.pending %}<small>?</small>{% elif cell.submissions %}<small>{{ cell.submissions }}</small>{% endif %}</span>{% if p.url and not arena.printing %}</a>{% endif %}{% endfor %}
+      {% for cell in row.cells %}{% set p = arena.problems[loop.index0] %}{% if p.url and not arena.printing %}<a href="{{ p.url }}"{% if p.pdf %} target="_blank" rel="noopener"{% endif %} class="mobile-problem-link" aria-label="Problem {{ p.label }} — {{ p.title }}">{% endif %}<span class="mobile-problem {{ cell.state }} {{ 'first-to-solve' if cell.first }}"{{ solveData(cell, p) }} title="{% if cell.first %}First to solve. {% endif %}{{ p.label }} — {% if cell.correct %}{{ cell.time }} minutes; {% endif %}{{ cell.submissions }}{% if cell.pending %} + {{ cell.pending }}{% endif %} submissions"><b>{{ p.label }}</b>{% if cell.correct %}<small>{{ cell.time }}</small>{% elif cell.pending %}<small>?</small>{% elif cell.submissions %}<small>{{ cell.submissions }}</small>{% endif %}</span>{% if p.url and not arena.printing %}</a>{% endif %}{% endfor %}
       </div></td></tr>
   {% else %}<tr><td colspan="{{ teamColumns + 2 }}" class="nodata">No teams on the scoreboard.</td></tr>{% endfor %}
   <tr class="score-no-matches" hidden><td colspan="{{ teamColumns + 2 }}" class="nodata">No teams match the selected filters.</td></tr>
