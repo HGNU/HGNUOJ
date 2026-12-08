@@ -57,6 +57,10 @@
             headers: { Accept: 'application/json', ...(!form ? { 'Content-Type': 'application/json' } : {}) },
             body: form ? body : JSON.stringify({ ...body, action, csrf }),
         });
+        const type = response.headers.get('Content-Type');
+        if (action === 'export' && response.ok && type?.includes('spreadsheetml.sheet')) {
+            return response.blob();
+        }
         let data;
         try {
             data = await response.json();
@@ -483,12 +487,27 @@
             event.preventDefault(); root.querySelector('[data-location-save]').click();
         }
     });
+    for (const button of root.querySelectorAll('[data-signup-action]')) {
+        button.addEventListener('click', () => execute(button.dataset.signupAction, [+button.dataset.uid]));
+    }
     for (const button of root.querySelectorAll('[data-bulk-action]')) {
         button.addEventListener('click', () => {
             const action = button.dataset.bulkAction;
             const uids = selection();
             if (!uids.length) return;
-            if (action === 'batch_rank') {
+            if (action === 'export') {
+                working(async () => {
+                    const file = await request('export', { uids });
+                    const url = URL.createObjectURL(file);
+                    const link = node('a');
+                    link.href = url;
+                    link.download = '参赛者名单.xlsx';
+                    document.body.append(link);
+                    link.click();
+                    link.remove();
+                    setTimeout(() => URL.revokeObjectURL(url), 1000);
+                });
+            } else if (action === 'batch_rank') {
                 execute(action, uids, { unrank: button.dataset.targetUnrank === 'true' });
             } else confirmAction(action, uids);
         });

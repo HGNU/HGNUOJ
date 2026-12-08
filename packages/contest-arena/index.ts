@@ -37,10 +37,11 @@ import { allowedLanguageIds, problemLimits, statementPdf } from './problem';
 import { installQqAvatarCache, listAvatarUrls } from './qq-avatar-cache';
 import { resolverFreeze } from './resolver';
 import { accountImages, createResolverPackage } from './resolver-package';
-import { avatarImage, awardCount, badgeTextColor, medalCounts, medalFor, summarize } from './scoreboard';
+import { avatarImage, awardCount, badgeTextColor, medalCounts, medalFor, scoreboardAffiliation, summarize } from './scoreboard';
 import { scoreboardPdf } from './scoreboard-pdf';
 import {
-    buildRows, excludedStatuses, finalizedSnapshot, firstSolvedBy, markedName, pendingStatuses, ratingReady, stats, submissionTime, verdicts,
+    buildRows, excludedStatuses, finalizedSnapshot, firstSolvedBy, markedName, pendingStatuses, ratingReady,
+    scoreboardSolveOrder, stats, submissionTime, verdicts,
 } from './scoring';
 import { isFemaleIndividual } from './seating';
 import { submissionResult } from './submission';
@@ -455,9 +456,9 @@ export class ArenaBaseHandler extends ContestDetailBaseHandler {
                 : [];
         const rankRows = buildRows(this.tdoc, tsdocs, frozen && !realtime, boardScope);
         const first = firstSolvedBy(rankRows);
-        const participantClass = (uid: number, members?: number[]) => [
-            ...new Set((members?.length ? members : [uid]).map((id) => udict[id]?.class).filter(Boolean)),
-        ].join(' / ') || '未填写班级';
+        const solveOrder = view === 'scoreboard' && !this.request.query.pdf ? scoreboardSolveOrder(rankRows) : null;
+        const participantAffiliation = (uid: number, members?: number[]) =>
+            scoreboardAffiliation((members?.length ? members : [uid]).map((id) => udict[id]?.class));
         const mapped = (row, own = false) => ({
             uid: row.uid,
             rank: own && frozen && !realtime ? '?' : row.rank,
@@ -467,7 +468,7 @@ export class ArenaBaseHandler extends ContestDetailBaseHandler {
                 || udict[row.uid]?.displayName
                 || udict[row.uid]?.uname
                 || `Team ${row.uid}`, row.unrank),
-            organization: participantClass(row.uid, row.members),
+            ...participantAffiliation(row.uid, row.members),
             logo: avatarImage(udict[row.uid] ? avatar(udict[row.uid], 64) : '', udict[row.uid]?.avatar?.startsWith('gravatar:')),
             thumbnail: thumbnails?.get(row.uid),
             avatar: true,
@@ -489,6 +490,7 @@ export class ArenaBaseHandler extends ContestDetailBaseHandler {
                     submissions: (cell.naccept || 0) + Number(correct),
                     time: correct ? Math.floor(cell.real / 60) : null,
                     first: correct && first.get(p.pid) === row.uid,
+                    solveOrder: solveOrder?.get(cell),
                     state: correct ? 'correct' : pending ? 'pending' : cell.naccept ? 'incorrect' : 'untried',
                     url: (row.uid === this.mine || this.jury) && cell.rid ? this.link('submission', { rid: hex(cell.rid) }) : '',
                 };
@@ -540,10 +542,10 @@ export class ArenaBaseHandler extends ContestDetailBaseHandler {
             if (uid === 0) return 'Jury';
             if (participantUid !== undefined) {
                 const participant = participants.get(participantUid);
-                if (participant) return `${participantClass(participantUid, participant.members)}-${participant.name}`;
+                if (participant) return `${participantAffiliation(participantUid, participant.members).organization}-${participant.name}`;
             }
             const authorName = udict[uid]?.name || udict[uid]?.uname || `Team ${uid}`;
-            return `${participantClass(uid)}-${authorName}`;
+            return `${participantAffiliation(uid).organization}-${authorName}`;
         };
         const notices = this.tsdoc?.attend ? this.unreadNotices(view === 'jury'
             ? clarifications.filter((item) => item.owner === 0 || contest.isOwnClarification(item, this.mine, this.user._id))
@@ -615,6 +617,9 @@ export class ArenaBaseHandler extends ContestDetailBaseHandler {
                 && statementPdf(this.tdoc.privateFiles || [], this.tdoc.onsiteStatement || '')
                 ? this.url('arena_contest_statement', { tid: this.tid }) : '',
             login: this.url('user_login', { query: { redirect: this.link() } }),
+            signup: this.user._id > 0 && this.user.hasPerm(PERM.PERM_ATTEND_CONTEST)
+                && this.tdoc.onsiteSignup && !ended && !this.tsdoc?.attend && !this.jury
+                ? this.url('contest_detail', { tid: this.tid }) : '',
             problems,
             rows: rankRows.map((row) => mapped(row)),
             own: self ? mapped({ ...self, rank: publicSelf?.rank ?? '-', officialRank: publicSelf?.officialRank }, true) : null,

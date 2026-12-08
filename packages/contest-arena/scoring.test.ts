@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-const { buildRows, firstSolvedBy, ranked, score, ratingReady, finalizedSnapshot }: typeof import('./scoring') = await import(
+const { buildRows, firstSolvedBy, ranked, score, ratingReady, finalizedSnapshot, scoreboardSolveOrder }: typeof import('./scoring') = await import(
     new URL('./scoring.ts', import.meta.url).href
 );
 
@@ -30,6 +30,26 @@ test('scoped standings recompute tied ranks and first solves, respecting freeze 
     assert.equal(firstSolvedBy(full).has(2), false);
     assert.equal(full[0].detail[2].npending, 1);
     assert.equal(firstSolvedBy(buildRows(tdoc, rows, false)).get(2), 7);
+});
+
+test('standings expose only the per-problem order of visible accepted submissions', () => {
+    const earlier = { ...entry(61, 1), submittedAt: new Date(+start + 61050) };
+    const tie = { ...entry(61, 1), submittedAt: earlier.submittedAt };
+    const later = { ...entry(61, 1), submittedAt: new Date(+start + 61950) };
+    const rows = [
+        { uid: 10, attend: 1, journal: [entry(35, 2), earlier, entry(120, 1, 2)] },
+        { uid: 11, attend: 1, journal: [tie, entry(121, 2, 2)] },
+        { uid: 12, attend: 1, journal: [later] },
+    ];
+    const tdoc = { ...contest, lockAt: new Date(+start + 120000) };
+    const frozen = buildRows(tdoc, rows, true);
+    assert.deepEqual(frozen.map((row) => row.uid), [11, 12, 10]);
+    const order = scoreboardSolveOrder(frozen);
+    assert.deepEqual(frozen.map((row) => order.get(row.detail[1])), [1, 2, 0]);
+    assert.equal(order.size, 3);
+    assert.equal(order.has(frozen[0].detail[2]), false);
+    const thawed = buildRows(tdoc, rows, false);
+    assert.equal(scoreboardSolveOrder(thawed).get(thawed.find((row) => row.uid === 10).detail[2]), 0);
 });
 
 test('minute precision, wrong penalty, CE and system/pending exclusions', () => {

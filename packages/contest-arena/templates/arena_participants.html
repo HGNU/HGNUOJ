@@ -5,6 +5,24 @@
 {{ set(UiContext, 'tdoc', tdoc) }}
 <div class="row" id="arena-participants" data-api="{{ participantApi }}" data-csrf="{{ csrf }}">
   <div class="medium-9 columns">
+    {% if applications.length %}
+    <div class="section">
+      <div class="section__header"><h2 class="section__title">待审核报名</h2><span class="participant-total">{{ applications.length }} 项</span></div>
+      <div class="section__body no-padding participant-table-scroll" role="region" aria-label="待审核报名" tabindex="0">
+        <table class="participant-table">
+          <thead><tr><th>申请人</th><th>班级</th><th>申请时间</th><th>审核</th></tr></thead>
+          <tbody>{% for row in applications %}
+            <tr><td>{{ row.name }} ({{ row.uname }})</td><td>{{ row.className }}</td><td>{{ datetimeSpan(row.appliedAt)|safe }}</td>
+              <td class="participant-actions">
+                <button type="button" data-signup-action="approve_signup" data-uid="{{ row.uid }}">同意</button>
+                <button type="button" data-signup-action="reject_signup" data-uid="{{ row.uid }}">拒绝</button>
+              </td>
+            </tr>
+          {% endfor %}</tbody>
+        </table>
+      </div>
+    </div>
+    {% endif %}
     <div class="section">
       <div class="section__header"><h1 class="section__title">参赛者管理</h1><span class="participant-total">已报名 {{ rows.length }} 项</span></div>
       <div class="section__body participant-tools">
@@ -12,11 +30,13 @@
           <button type="button" class="primary rounded button" data-add-users>添加用户</button>
           <a class="rounded button" href="{{ participantTemplate }}" data-no-instant download>下载 Excel 模板</a>
           <button type="button" class="rounded button" data-import-users>批量导入</button>
+          <a class="rounded button" href="{{ participantExport }}" data-no-instant download>导出全部</a>
           <input type="file" accept=".xlsx" data-roster-file hidden>
           <input class="textbox participant-filter" type="search" placeholder="筛选班级、姓名、教室或座位号" aria-label="筛选参赛者" data-roster-filter>
         </div>
         <div class="participant-tool-row">
           <span data-selection-count aria-live="polite">已选择 0 项</span>
+          <button type="button" class="rounded button" data-bulk-action="export" disabled>导出选中</button>
           <button type="button" class="rounded button" data-bulk-action="batch_rank" data-target-unrank="true" disabled>{{ '批量设为打星参赛' if onsite else '批量设为不排名' }}</button>
           <button type="button" class="rounded button" data-bulk-action="batch_rank" data-target-unrank="false" disabled>{{ '批量设为正式参赛' if onsite else '批量参与排名' }}</button>
           {% if onsite and not onsiteEnded %}<button type="button" class="rounded button" data-bulk-action="release" disabled>批量解除参赛模式</button>{% endif %}

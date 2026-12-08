@@ -1,0 +1,19 @@
+<nav class="section side discussion-announcement-categories" aria-label="公告分类">
+  <div class="section__header">
+    <h2 class="section__title">公告分类</h2>
+  </div>
+  <ul class="menu">
+    {% for entry in categoryLinks %}
+      {% set target = { category: entry.id, all: '1' } if all else { category: entry.id } %}
+      <li class="menu__item">
+        <a class="menu__link{% if category == entry.id %} active{% endif %}"
+           href="{{ url('discussion_main', query=target) }}"{% if category == entry.id %} aria-current="page"{% endif %}>{{ entry.name }}</a>
+      </li>
+    {% endfor %}
+  </ul>
+  {% if canManageAnnouncements %}
+    <div class="discussion-announcement-categories__footer">
+      <a href="{{ url('discussion_main', query={ manageCategories: '1', category: category }) }}">管理分类</a>
+    </div>
+  {% endif %}
+</nav>

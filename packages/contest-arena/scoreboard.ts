@@ -12,6 +12,16 @@ export const problemColors = [
     '#ff00d4',
 ];
 
+export function scoreboardAffiliation(memberClasses: unknown[]) {
+    const classes = [...new Set(memberClasses.filter(Boolean))];
+    // Match the formal cohort classifier in Hydro's native ranking (stu.info.class).
+    const formalClass = /^[\u4E00-\u9FA5]{2,4}[12][0-9](?:0[1-9]|1[0-9])$/;
+    return {
+        organization: classes.join(' / ') || '未填写班级',
+        localSchool: classes.some((value) => typeof value === 'string' && formalClass.test(value)),
+    };
+}
+
 export function safeLogo(value: unknown) {
     if (typeof value !== 'string' || value.length > 1000) return '';
     if (/^\/(?!\/)[^\s\\]*$/.test(value)) return value;

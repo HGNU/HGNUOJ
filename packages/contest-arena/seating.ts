@@ -63,6 +63,7 @@ export function locationAssignments(input: unknown, uids: number[]) {
 
 export interface RosterEntry extends RosterRegistration {
     line: number;
+    uid?: number;
     className: string;
     name: string;
     location?: ParticipantLocation;
@@ -71,7 +72,8 @@ export interface RosterEntry extends RosterRegistration {
 export function groupRosterEntries(rows: RosterEntry[]) {
     const groups = new Map<string, RosterEntry & { lines: number[] }>();
     for (const row of rows) {
-        const key = JSON.stringify([identityKey(row.className, row.name), assignmentKey(row.location, row.unrank, row.participantGender)]);
+        const identity = row.uid ?? identityKey(row.className, row.name);
+        const key = JSON.stringify([identity, assignmentKey(row.location, row.unrank, row.participantGender)]);
         if (groups.has(key)) groups.get(key).lines.push(row.line);
         else groups.set(key, { ...row, lines: [row.line] });
     }

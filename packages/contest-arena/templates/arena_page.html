@@ -37,6 +37,7 @@
   <div class="navbar-collapse">
     <div class="navbar-nav">
       {% if arena.publicInterface and not arena.jury %}
+      {% if arena.signup and not arena.printing %}<a class="nav-link" href="{{ arena.signup }}"><svg><use href="#i-user"/></svg> 现场赛报名</a>{% endif %}
       <a class="nav-link {{ 'active' if arena.view == 'scoreboard' }}" href="{{ arena.links.scoreboard }}"><svg><use href="#i-list"/></svg> Scoreboard</a>
       <a class="nav-link {{ 'active' if arena.view in ['problems','problem'] }} {{ 'disabled' if arena.before and not arena.jury }}" href="{{ arena.links.problems }}"><svg><use href="#i-book"/></svg> Problemset</a>
       {% else %}
@@ -87,7 +88,8 @@
       </div>
     {% else %}
       <div class="welcome"><h1>Welcome to {{ arena.title }}</h1><p>{{ 'Contest has not started yet.' if arena.before else 'Enter the contest with your HGNUOJ account.' }}</p>
-        <a class="btn btn-primary" href="{{ arena.oj if handler.user._id else arena.login }}">{{ 'Register / join on HGNUOJ' if handler.user._id else 'Log in to HGNUOJ' }}</a>
+        {% if arena.signup %}<a class="btn btn-primary" href="{{ arena.signup }}">现场赛报名</a>
+        {% else %}<a class="btn btn-primary" href="{{ arena.oj if handler.user._id else arena.login }}">{{ 'Register / join on HGNUOJ' if handler.user._id else 'Log in to HGNUOJ' }}</a>{% endif %}
         {% if not arena.before %}<a class="btn btn-secondary" href="{{ arena.links.scoreboard }}">View scoreboard</a>{% endif %}
       </div>
     {% endif %}
@@ -99,7 +101,7 @@
       <details class="scoreboard-filters"><summary class="btn btn-outline-secondary btn-sm"><svg><use href="#i-filter"/></svg> <span data-filter-label>Filter</span><span class="caret"></span></summary>
         <div class="scoreboard-filter-panel">
           <label for="team-filter">Team name<input type="search" id="team-filter" placeholder="Search teams…" autocomplete="off"></label>
-          <label for="affiliation-filter">Classes<select id="affiliation-filter"><option value="">All classes</option>{% for item in arena.affiliations %}<option value="{{ item }}">{{ item }}</option>{% endfor %}</select></label>
+          <label for="affiliation-filter">Classes<select id="affiliation-filter"><option value="">All classes</option><option value="local-school" data-local-school>本校</option>{% for item in arena.affiliations %}<option value="{{ item }}">{{ item }}</option>{% endfor %}</select></label>
           {% if arena.categories|length > 1 %}<label for="category-filter">Categories<select id="category-filter"><option value="">All categories</option>{% for item in arena.categories %}<option value="{{ item }}">{{ item }}</option>{% endfor %}</select></label>{% endif %}
           <button type="button" class="btn btn-outline-secondary btn-sm" data-clear-filters>Clear</button>
         </div>

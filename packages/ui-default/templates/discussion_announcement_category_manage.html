@@ -1,0 +1,53 @@
+{% extends "layout/basic.html" %}
+{% import "components/announcement_order.html" as announcementOrder %}
+{% block content %}
+<div class="row"><div class="columns">
+  <div class="section">
+    <div class="section__header"><h1 class="section__title">管理公告分类</h1></div>
+    <div class="section__body">
+      <form action="{{ url('discussion_main') }}" method="post" data-announcement-order-form>
+        <input type="hidden" name="operation" value="reorder_categories">
+        <input type="hidden" name="category" value="{{ category }}">
+        <input type="hidden" name="revision" value="{{ categorySequenceRevision }}">
+        <input type="hidden" name="order">
+        <label class="announcement-category-default">
+          默认分类
+          <select class="select" name="defaultCategory">
+            {% for entry in categoryLinks %}
+            <option value="{{ entry.id }}"{% if defaultCategory == entry.id %} selected{% endif %}>{{ entry.name }}</option>
+            {% endfor %}
+          </select>
+        </label>
+        <ol class="announcement-order" data-announcement-order>
+          {% for entry in categoryLinks %}
+          {{ announcementOrder.item(entry.id, entry.name, '', loop.first, loop.last) }}
+          {% endfor %}
+        </ol>
+        <p class="announcement-order__feedback" data-announcement-order-feedback role="status"></p>
+        <button type="submit" class="primary rounded button" disabled>保存分类设置</button>
+        <a class="rounded button" href="{{ url('discussion_main', query={ category: category }) }}">返回公告</a>
+      </form>
+    </div>
+  </div>
+  <div class="section">
+    <div class="section__header"><h2 class="section__title">编辑分类</h2></div>
+    <div class="section__body announcement-category-actions">
+      <form method="post">
+        <label>新分类名称<input class="textbox" name="categoryName" maxlength="64" required></label>
+        <button type="submit" name="operation" value="add_category" class="rounded primary button">新增分类</button>
+      </form>
+      {% if categories.length %}
+        <p>删除分类后，其中的公告将归入「未分类」。</p>
+        {% for entry in categories %}
+        <form method="post">
+          <input type="hidden" name="categoryId" value="{{ entry._id }}">
+          <label>分类名称<input class="textbox" name="categoryName" value="{{ entry.name }}" maxlength="64" required></label>
+          <button type="submit" name="operation" value="rename_category" class="rounded button">重命名</button>
+          <button type="submit" name="operation" value="delete_category" class="rounded button" formnovalidate>删除</button>
+        </form>
+        {% endfor %}
+      {% endif %}
+    </div>
+  </div>
+</div></div>
+{% endblock %}

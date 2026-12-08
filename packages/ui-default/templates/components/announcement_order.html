@@ -1,0 +1,13 @@
+{% macro item(id, title, caption, first, last) %}
+<li class="announcement-order__item" data-announcement-id="{{ id }}">
+  <button type="button" class="announcement-order__handle" draggable="true" data-announcement-handle aria-label="拖动调整顺序">⠿</button>
+  <div class="announcement-order__title">
+    <span data-announcement-title>{{ title }}</span>
+    {% if caption %}<small>{{ caption }}</small>{% endif %}
+  </div>
+  <div class="announcement-order__actions">
+    <button type="button" data-announcement-move="up" aria-label="上移 {{ title }}"{% if first %} disabled{% endif %}>↑</button>
+    <button type="button" data-announcement-move="down" aria-label="下移 {{ title }}"{% if last %} disabled{% endif %}>↓</button>
+  </div>
+</li>
+{% endmacro %}

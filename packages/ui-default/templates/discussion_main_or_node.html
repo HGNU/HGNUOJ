@@ -1,11 +1,22 @@
 {% extends "layout/basic.html" %}
 {% block content %}
-<div class="row">
-  <div class="medium-9 columns">
+<div class="row{% if page_name == 'discussion_main' %} discussion-announcement-layout{% endif %}">
+  {% if page_name == 'discussion_main' %}
+  <div class="discussion-announcement-sidebar">
+    {% include "partials/discussion_announcement_categories.html" %}
+  </div>
+  {% endif %}
+  <div class="{{ 'discussion-announcement-main' if page_name == 'discussion_main' else 'medium-9 columns' }}">
     <div class="section">
+    {% if canManageAnnouncements %}
+      <div class="section__header">
+        <a class="rounded button" href="{{ url('discussion_main', query={ sort: '1', category: category }) }}">调整公告顺序</a>
+      </div>
+    {% endif %}
     {% include "partials/discussion_list.html" %}
     </div>
   </div>
+  {% if page_name != 'discussion_main' %}
   <div class="medium-3 columns">
   {% if vnode.type == model.document.TYPE_PROBLEM %}
     {% set pdoc = vnode %}
@@ -51,5 +62,6 @@
   </div>
   <!-- {% include 'partials/discussion_nodes_widget.html' %} -->
   </div>
+  {% endif %}
 </div>
 {% endblock %}
